@@ -1,0 +1,21 @@
+# Ngưỡng diễn giải theo nhu cầu (F09). CHƯA CÓ NGUỒN: mọi giá trị để null.
+# Không điền số khi chưa có nguồn. Tính năng tắt bằng FEATURE_INTERPRETATION=false cho tới khi chủ dự án duyệt.
+version: 1
+needs:
+  videoCall:
+    provisional: true
+    source: null          # URL tài liệu tham chiếu
+    minDlMbps: null
+    minUlMbps: null
+    maxRttLoadedMs: null
+    maxJitterMs: null
+  gaming:
+    provisional: true
+    source: null
+    maxRttIdleMs: null
+    maxRttLoadedMs: null
+    maxJitterMs: null
+  stream4k:
+    provisional: true
+    source: null
+    minDlMbps: null

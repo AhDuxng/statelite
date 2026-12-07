@@ -1,0 +1,1 @@
+import '@statelite/engine/worker';

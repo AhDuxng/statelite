@@ -1,0 +1,9 @@
+**/node_modules
+**/.next
+.git
+statelite-docs
+data/media/out
+data/geo/raw
+deploy/**/.env
+server/bin
+**/*.tsbuildinfo

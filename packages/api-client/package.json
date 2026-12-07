@@ -1,0 +1,19 @@
+{
+  "name": "@statelite/api-client",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./schema": "./src/schema.ts",
+    "./types": "./src/types.ts"
+  },
+  "scripts": {
+    "gen": "openapi-typescript ../../api/openapi.yaml -o src/schema.ts",
+    "test": "echo no tests",
+    "lint": "eslint src/types.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0"
+  }
+}

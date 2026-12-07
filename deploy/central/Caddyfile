@@ -1,0 +1,44 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$APP_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+
+	# Endpoint nội bộ: chỉ node được gọi. Điền IP thật của node khi có.
+	@internal path /internal/*
+	handle @internal {
+		@not_nodes not remote_ip CHANGE_ME_HN1_IP/32 CHANGE_ME_JP1_IP/32
+		respond @not_nodes 403
+		reverse_proxy api:8080
+	}
+
+	handle /v1/* {
+		reverse_proxy api:8080
+	}
+
+	# Snapshot bản đồ do worker ghi mỗi 15 phút
+	handle_path /data/* {
+		root * /srv/public-data
+		header Cache-Control "public, max-age=300"
+		file_server
+	}
+
+	# Basemap PMTiles (cần HTTP range)
+	handle_path /tiles/* {
+		root * /srv/tiles
+		header Cache-Control "public, max-age=86400"
+		file_server
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

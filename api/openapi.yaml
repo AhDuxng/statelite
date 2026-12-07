@@ -1,0 +1,578 @@
+openapi: 3.1.0
+info:
+  title: Statelite API
+  version: 1.0.0
+  description: |
+    Public API (same origin as the web app, /v1) and internal API (node → central, /internal/v1).
+    Field names are camelCase. Errors always use the Error schema.
+servers:
+  - url: /
+paths:
+  /v1/nodes:
+    get:
+      operationId: listNodes
+      responses:
+        "200":
+          description: Nodes
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NodeList" }
+  /v1/sessions:
+    post:
+      operationId: createSession
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateSessionRequest" }
+      responses:
+        "201":
+          description: Session issued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreateSessionResponse" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /v1/sessions/{id}/context:
+    post:
+      operationId: postSessionContext
+      parameters: [{ $ref: "#/components/parameters/SessionId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SessionContext" }
+      responses:
+        "204": { description: Stored }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/sessions/{id}:
+    get:
+      operationId: getSession
+      parameters: [{ $ref: "#/components/parameters/SessionId" }]
+      responses:
+        "200":
+          description: Computed result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionResult" }
+        "202":
+          description: Not computed yet
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionPending" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteSession
+      parameters: [{ $ref: "#/components/parameters/SessionId" }]
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/sessions/{id}/compare:
+    get:
+      operationId: compareSession
+      parameters:
+        - { $ref: "#/components/parameters/SessionId" }
+        - { name: metric, in: query, required: true, schema: { type: string, enum: [dl, ul, rtt] } }
+        - { name: scope, in: query, required: false, schema: { type: string, enum: [province, vn], default: province } }
+      responses:
+        "200":
+          description: Comparison
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Compare" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/sessions/{id}/insights:
+    get:
+      operationId: getInsights
+      parameters: [{ $ref: "#/components/parameters/SessionId" }]
+      responses:
+        "200":
+          description: Usage interpretation (F09), disabled until thresholds have sources
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Insights" }
+  /v1/sessions/{id}/visibility:
+    post:
+      operationId: setVisibility
+      parameters: [{ $ref: "#/components/parameters/SessionId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hidePoint]
+              properties: { hidePoint: { type: boolean } }
+      responses:
+        "204": { description: Stored }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/sessions/{id}/samples.csv:
+    get:
+      operationId: sessionSamplesCsv
+      parameters: [{ $ref: "#/components/parameters/SessionId" }]
+      responses:
+        "200":
+          description: 100 ms sample grid (docs/06-api.md 6.2)
+          content: { text/csv: { schema: { type: string } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /v1/me/sessions:
+    get:
+      operationId: listMySessions
+      parameters:
+        - { name: cursor, in: query, required: false, schema: { type: string } }
+        - { name: period, in: query, required: false, schema: { type: string, enum: [7d, 30d, all], default: all } }
+      responses:
+        "200":
+          description: History, newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HistoryPage" }
+  /v1/me/sessions.csv:
+    get:
+      operationId: mySessionsCsv
+      parameters:
+        - { name: period, in: query, required: false, schema: { type: string, enum: [7d, 30d, all], default: all } }
+      responses:
+        "200":
+          description: History CSV (docs/06-api.md 6.1)
+          content: { text/csv: { schema: { type: string } } }
+        "429": { $ref: "#/components/responses/Error" }
+  /v1/me:
+    delete:
+      operationId: deleteMe
+      responses:
+        "204": { description: Device and all sessions deleted }
+  /v1/me/usage:
+    get:
+      operationId: getUsage
+      parameters:
+        - { name: month, in: query, required: false, schema: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$" } }
+      responses:
+        "200":
+          description: Data used by this device's measurements in a month
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Usage" }
+  /v1/share/{shareId}:
+    get:
+      operationId: getShare
+      parameters:
+        - { name: shareId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Public result (province only, no device id)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionResult" }
+        "202":
+          description: Not computed yet
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionPending" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/connection:
+    get:
+      operationId: getConnection
+      responses:
+        "200":
+          description: Current connection (full IP only in this response, never stored)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Connection" }
+        "429": { $ref: "#/components/responses/Error" }
+  /v1/methodology:
+    get:
+      operationId: getMethodology
+      responses:
+        "200":
+          description: Versions, current params, thresholds with sources
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Methodology" }
+  /v1/reports:
+    get:
+      operationId: listReports
+      responses:
+        "200":
+          description: Report periods
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportList" }
+  /v1/reports/{period}:
+    get:
+      operationId: getReport
+      parameters:
+        - { name: period, in: path, required: true, schema: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$" } }
+      responses:
+        "200":
+          description: One report period
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Report" }
+        "404": { $ref: "#/components/responses/Error" }
+  /internal/v1/sessions/{sid}/raw:
+    put:
+      operationId: putRaw
+      security: [{ nodeKey: [] }]
+      parameters:
+        - { name: sid, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: X-Content-SHA256, in: header, required: true, schema: { type: string } }
+        - { name: X-Node-Id, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/zstd: { schema: { type: string, format: binary } } }
+      responses:
+        "201": { description: Stored, compute job enqueued }
+        "200": { description: Already stored with the same sha256 }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /internal/v1/nodes/{nid}/heartbeat:
+    post:
+      operationId: nodeHeartbeat
+      security: [{ nodeKey: [] }]
+      parameters:
+        - { name: nid, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Heartbeat" }
+      responses:
+        "204": { description: Stored }
+        "401": { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    nodeKey: { type: http, scheme: bearer }
+  parameters:
+    SessionId: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code:
+              type: string
+              enum: [invalid_request, device_required, node_unauthorized, forbidden, not_starlink, not_found, raw_conflict, invalid_spool, rate_limited, node_busy, maintenance, internal]
+            message: { type: string }
+            requestId: { type: string }
+    Node:
+      type: object
+      required: [id, name, region, status, pingUrl, wsBase, httpBase]
+      properties:
+        id: { type: string, examples: [hn1] }
+        name: { type: string }
+        city: { type: [string, "null"] }
+        region: { type: string, examples: [VN-HN] }
+        lat: { type: [number, "null"] }
+        lon: { type: [number, "null"] }
+        status: { type: string, enum: [ready, busy, soon] }
+        pingUrl: { type: string, description: "GET returns 204 with Timing-Allow-Origin" }
+        wsBase: { type: string, examples: ["wss://hn1.node.example"] }
+        httpBase: { type: string, examples: ["https://hn1.node.example"] }
+    NodeList:
+      type: object
+      required: [nodes]
+      properties:
+        nodes: { type: array, items: { $ref: "#/components/schemas/Node" } }
+    TestMode:
+      type: string
+      enum: [full, speed, download, upload, latency, browse, stream]
+    CreateSessionRequest:
+      type: object
+      required: [mode, consentVersion, engineVersion]
+      properties:
+        nodeId: { type: [string, "null"] }
+        mode: { $ref: "#/components/schemas/TestMode" }
+        consentVersion: { type: string }
+        engineVersion: { type: string }
+        client:
+          type: object
+          properties:
+            cpuCores: { type: [integer, "null"] }
+            platform: { type: [string, "null"] }
+    Params:
+      type: object
+      description: docs/05-measurement-protocol.md section 2
+      additionalProperties: { type: number }
+    CreateSessionResponse:
+      type: object
+      required: [sessionId, shareId, token, node, params, netLabel, mode, dataEstimateMb]
+      properties:
+        sessionId: { type: string, format: uuid }
+        shareId: { type: string }
+        token: { type: string }
+        node: { $ref: "#/components/schemas/Node" }
+        params: { $ref: "#/components/schemas/Params" }
+        netLabel: { type: string, enum: [starlink_vn, starlink_roaming, test] }
+        mode: { $ref: "#/components/schemas/TestMode" }
+        dataEstimateMb: { type: number }
+    SessionContext:
+      type: object
+      properties:
+        lat: { type: [number, "null"] }
+        lon: { type: [number, "null"] }
+        accuracyM: { type: [number, "null"] }
+        locSource: { type: [string, "null"], enum: [gps, network, pin, null] }
+        connectionType: { type: [string, "null"], enum: [wifi, ethernet, cellular, unknown, null] }
+        purchaseChannel: { type: [string, "null"], enum: [starlink, viettel, fpt, skip, null] }
+    SessionPending:
+      type: object
+      required: [status]
+      properties:
+        sessionId: { type: string, format: uuid }
+        shareId: { type: string }
+        status: { type: string, enum: [issued, uploaded, expired] }
+    Metrics:
+      type: object
+      description: All values in Mbit/s (10^6), ms, % ; null when not measured
+      properties:
+        dlMbpsMean: { type: [number, "null"] }
+        dlMbpsSteady: { type: [number, "null"] }
+        dlMbpsP10: { type: [number, "null"] }
+        dlMbpsP90: { type: [number, "null"] }
+        ulMbpsMean: { type: [number, "null"] }
+        ulMbpsSteady: { type: [number, "null"] }
+        ulMbpsP10: { type: [number, "null"] }
+        ulMbpsP90: { type: [number, "null"] }
+        rttIdleMin: { type: [number, "null"] }
+        rttIdleP50: { type: [number, "null"] }
+        rttIdleP95: { type: [number, "null"] }
+        rttDlP50: { type: [number, "null"] }
+        rttDlP95: { type: [number, "null"] }
+        rttDlMean: { type: [number, "null"] }
+        rttUlP50: { type: [number, "null"] }
+        rttUlP95: { type: [number, "null"] }
+        rttUlMean: { type: [number, "null"] }
+        rttDlIncrease: { type: [number, "null"] }
+        rttUlIncrease: { type: [number, "null"] }
+        bufferDelayPctDl: { type: [number, "null"] }
+        bufferDelayPctUl: { type: [number, "null"] }
+        jitterMs: { type: [number, "null"] }
+        pdvMs: { type: [number, "null"] }
+        probeLossPct: { type: [number, "null"] }
+        tcpEfficiencyPctDl: { type: [number, "null"] }
+        dlStreamsUsed: { type: [integer, "null"] }
+        ulStreamsUsed: { type: [integer, "null"] }
+        browseMsMedian: { type: [number, "null"] }
+        streamStartupMs: { type: [number, "null"] }
+        streamStalls: { type: [integer, "null"] }
+        streamStallMs: { type: [number, "null"] }
+        streamMaxLevel: { type: [string, "null"] }
+        streamNativeHls: { type: [boolean, "null"] }
+        dataUsedMb: { type: [number, "null"] }
+    Series:
+      type: object
+      description: 500 ms cells for the result chart
+      required: [tMs, dlMbps, ulMbps, rttMs, phase]
+      properties:
+        tMs: { type: array, items: { type: number } }
+        dlMbps: { type: array, items: { type: [number, "null"] } }
+        ulMbps: { type: array, items: { type: [number, "null"] } }
+        rttMs: { type: array, items: { type: [number, "null"] } }
+        phase: { type: array, items: { type: string } }
+    SessionResult:
+      type: object
+      required: [shareId, status, createdAt, nodeId, nodeName, mode, netLabel, isFullTest, flags, metrics, isOwner, calcVersion, engineVersion]
+      properties:
+        sessionId: { type: [string, "null"], description: "Only present for the owner" }
+        shareId: { type: string }
+        status: { type: string, enum: [computed] }
+        createdAt: { type: string, format: date-time }
+        nodeId: { type: string }
+        nodeName: { type: string }
+        nodeCity: { type: [string, "null"] }
+        mode: { $ref: "#/components/schemas/TestMode" }
+        netLabel: { type: string }
+        provinceCode: { type: [string, "null"] }
+        provinceNameVi: { type: [string, "null"] }
+        provinceNameEn: { type: [string, "null"] }
+        countryCode: { type: [string, "null"] }
+        locAccuracyM: { type: [number, "null"] }
+        locSource: { type: [string, "null"] }
+        connectionType: { type: [string, "null"] }
+        browser: { type: [string, "null"] }
+        os: { type: [string, "null"] }
+        engineVersion: { type: string }
+        calcVersion: { type: integer }
+        ccAlgo: { type: [string, "null"] }
+        isFullTest: { type: boolean }
+        flags: { type: array, items: { type: string } }
+        metrics: { $ref: "#/components/schemas/Metrics" }
+        series: { oneOf: [{ $ref: "#/components/schemas/Series" }, { type: "null" }] }
+        isOwner: { type: boolean }
+        hidePoint: { type: boolean }
+        allowHidePoint: { type: boolean }
+    CompareGroup:
+      type: object
+      required: [key, median, nDevices, nSessions]
+      properties:
+        key: { type: string, enum: [starlink_median, purchase_starlink, purchase_viettel, purchase_fpt] }
+        median: { type: number }
+        nDevices: { type: integer }
+        nSessions: { type: integer }
+    Compare:
+      type: object
+      required: [metric, scope, scopeUsed, value, groups, nDevices, windowDays]
+      properties:
+        metric: { type: string, enum: [dl, ul, rtt] }
+        scope: { type: string, enum: [province, vn] }
+        scopeUsed: { type: string, enum: [province, vn], description: "vn when the province has < 5 devices" }
+        provinceCode: { type: [string, "null"] }
+        value: { type: [number, "null"] }
+        percentile: { type: [number, "null"], description: "0–100, share of other devices this session beats" }
+        nDevices: { type: integer }
+        groups: { type: array, items: { $ref: "#/components/schemas/CompareGroup" } }
+        monthMax:
+          oneOf:
+            - type: object
+              required: [value, nSessions]
+              properties: { value: { type: number }, nSessions: { type: integer } }
+            - { type: "null" }
+        windowDays: { type: integer }
+    Insights:
+      type: object
+      required: [enabled, needs]
+      properties:
+        enabled: { type: boolean }
+        needs:
+          type: array
+          items:
+            type: object
+            required: [key, rating]
+            properties:
+              key: { type: string, enum: [browsing, music, stream4k, videoCall, cloudSync, gaming] }
+              rating: { type: string, enum: [good, fair, poor, unknown] }
+              basis: { type: object, additionalProperties: { type: [number, "null"] } }
+    HistoryItem:
+      type: object
+      required: [sessionId, shareId, createdAt, status, nodeId, mode, netLabel, flags]
+      properties:
+        sessionId: { type: string, format: uuid }
+        shareId: { type: string }
+        createdAt: { type: string, format: date-time }
+        status: { type: string }
+        nodeId: { type: string }
+        mode: { $ref: "#/components/schemas/TestMode" }
+        netLabel: { type: string }
+        provinceNameVi: { type: [string, "null"] }
+        provinceNameEn: { type: [string, "null"] }
+        dlMbps: { type: [number, "null"] }
+        ulMbps: { type: [number, "null"] }
+        rttIdleMs: { type: [number, "null"] }
+        flags: { type: array, items: { type: string } }
+    HistoryPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/HistoryItem" } }
+        nextCursor: { type: [string, "null"] }
+    Usage:
+      type: object
+      required: [month, dataUsedMb, sessions]
+      properties:
+        month: { type: string }
+        dataUsedMb: { type: number }
+        sessions: { type: integer }
+    Connection:
+      type: object
+      required: [ip, maskedIp, ipFamily, isStarlink]
+      properties:
+        ip: { type: string }
+        maskedIp: { type: string }
+        ipFamily: { type: integer, enum: [4, 6] }
+        isStarlink: { type: boolean }
+        isp: { type: [string, "null"] }
+        asn: { type: [integer, "null"] }
+        netLabel: { type: [string, "null"] }
+        pop: { type: [string, "null"] }
+        prefix: { type: [string, "null"] }
+        country: { type: [string, "null"] }
+        browser: { type: [string, "null"] }
+        os: { type: [string, "null"] }
+    Methodology:
+      type: object
+      required: [engineVersion, calcVersion, protocolVersion, params, featureInterpretation]
+      properties:
+        engineVersion: { type: string }
+        calcVersion: { type: integer }
+        protocolVersion: { type: integer }
+        params: { $ref: "#/components/schemas/Params" }
+        featureInterpretation: { type: boolean }
+        thresholds: { type: object }
+    ReportList:
+      type: object
+      required: [periods]
+      properties:
+        periods:
+          type: array
+          items:
+            type: object
+            required: [period, nDevices]
+            properties:
+              period: { type: string }
+              nDevices: { type: integer }
+    ReportMetric:
+      type: object
+      properties:
+        p50: { type: [number, "null"] }
+        nDevices: { type: integer }
+    ReportRow:
+      type: object
+      required: [code, nameVi, nameEn, nDevices]
+      properties:
+        code: { type: string }
+        nameVi: { type: string }
+        nameEn: { type: string }
+        nDevices: { type: integer }
+        nSessions: { type: integer }
+        dlMbps: { type: [number, "null"] }
+        ulMbps: { type: [number, "null"] }
+        rttMs: { type: [number, "null"] }
+    Report:
+      type: object
+      required: [period, national, provinces, trend, calcVersion]
+      properties:
+        period: { type: string }
+        calcVersion: { type: integer }
+        national: { $ref: "#/components/schemas/ReportRow" }
+        provinces: { type: array, items: { $ref: "#/components/schemas/ReportRow" } }
+        trend:
+          type: array
+          items:
+            type: object
+            required: [period, nDevices]
+            properties:
+              period: { type: string }
+              nDevices: { type: integer }
+              dlMbps: { type: [number, "null"] }
+              ulMbps: { type: [number, "null"] }
+              rttMs: { type: [number, "null"] }
+    Heartbeat:
+      type: object
+      properties:
+        version: { type: string }
+        activeSessions: { type: integer }
+        spoolPending: { type: integer }
+        spoolFailed: { type: integer }
+        ccAlgo: { type: string }
+        clockOffsetMs: { type: [number, "null"] }

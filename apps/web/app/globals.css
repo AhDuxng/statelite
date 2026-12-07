@@ -1,0 +1,172 @@
+@import 'tailwindcss';
+@import '@fontsource/roboto/latin-300.css';
+@import '@fontsource/roboto/latin-400.css';
+@import '@fontsource/roboto/latin-500.css';
+@import '@fontsource/roboto/latin-700.css';
+@import '@fontsource/roboto/vietnamese-300.css';
+@import '@fontsource/roboto/vietnamese-400.css';
+@import '@fontsource/roboto/vietnamese-500.css';
+@import '@fontsource/roboto/vietnamese-700.css';
+@import '@fontsource/montserrat/latin-500.css';
+@import '@fontsource/montserrat/latin-700.css';
+@import '@fontsource/montserrat/vietnamese-500.css';
+@import '@fontsource/montserrat/vietnamese-700.css';
+
+@theme {
+  --font-sans: 'Roboto', system-ui, sans-serif;
+  --font-display: 'Montserrat', 'Roboto', sans-serif;
+  --color-bg: #ffffff;
+  --color-panel: #f6f9fa;
+  --color-line: #e3eaec;
+  --color-line-soft: #eef2f3;
+  --color-line-strong: #c9d3d6;
+  --color-ink: #0b1418;
+  --color-deep: #155e65;
+  --color-text2: #3e4e54;
+  --color-text3: #56666c;
+  --color-muted: #4a5a60;
+  --color-primary: #39acb6;
+  --color-primary-text: #1f7f88;
+  --color-title: #2fa2ac;
+  --color-select: #eaf6f7;
+  --color-sea: #e6f1f3;
+  --color-danger: #8a2c2c;
+  --color-scale-1: #cfedef;
+  --color-scale-2: #8ed0d6;
+  --color-scale-3: #39acb6;
+  --color-scale-4: #1f7f88;
+  --color-scale-5: #0e4f55;
+  --color-primary-hover: #2fa2ac;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 160ms;
+  --duration-base: 240ms;
+  --animate-fade-in: fadeIn var(--duration-base) var(--ease-out) both;
+  --animate-fade-up: fadeUp 320ms var(--ease-out) both;
+  --animate-dialog-in: dialogIn var(--duration-base) var(--ease-out) both;
+  --animate-sheet-in: sheetIn 280ms var(--ease-out) both;
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes fadeUp {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes dialogIn {
+    from {
+      opacity: 0;
+      transform: translate(-50%, calc(-50% + 12px)) scale(0.98);
+    }
+  }
+  @keyframes sheetIn {
+    from {
+      transform: translateY(100%);
+    }
+  }
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background: var(--color-bg);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+  }
+
+  a {
+    color: var(--color-primary-text);
+    text-decoration: none;
+  }
+
+  a:hover {
+    color: var(--color-deep);
+  }
+
+  a,
+  button,
+  summary,
+  input,
+  select {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out);
+  }
+
+  button {
+    font: inherit;
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  ::selection {
+    background: #cfedef;
+    color: #0b1418;
+  }
+
+  :focus-visible {
+    outline: 2px solid #1f7f88;
+    outline-offset: 2px;
+  }
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.title-display {
+  font-family: var(--font-display);
+  font-weight: 500;
+  text-transform: uppercase;
+  color: var(--color-title);
+  line-height: 1.1;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.maplibregl-map {
+  font-family: var(--font-sans);
+}
+
+details > summary {
+  list-style: none;
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+details[open] > summary + * {
+  animation: var(--animate-fade-up);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}

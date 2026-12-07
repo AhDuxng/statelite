@@ -1,0 +1,25 @@
+package config
+
+import (
+	"fmt"
+	"os"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/statelite/statelite/server/internal/protocol"
+)
+
+func LoadParams(path string) (protocol.Params, error) {
+	params := protocol.DefaultParams()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return params, fmt.Errorf("read params %s: %w", path, err)
+	}
+	if err := yaml.Unmarshal(raw, &params); err != nil {
+		return params, fmt.Errorf("parse params %s: %w", path, err)
+	}
+	if params.DlStreams < 1 || params.UlStreams < 1 || params.SampleIntervalMs < 10 || params.ProbeIntervalMs < 10 {
+		return params, fmt.Errorf("params %s: invalid values", path)
+	}
+	return params, nil
+}

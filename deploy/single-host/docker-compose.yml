@@ -1,0 +1,94 @@
+# Single host: central services and one node on the same machine, behind the host's existing nginx
+# (docs/02-architecture.md §7). Images are built elsewhere and loaded with `docker load` (IMAGE_TAG).
+# Only nginx (host) and the node (host network, :8443, own TLS) face the internet; everything else binds 127.0.0.1.
+name: statelite
+
+services:
+  postgres:
+    image: postgis/postgis:18-3.6
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - effective_cache_size=192MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - max_connections=40
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      retries: 10
+    mem_limit: 320m
+    networks: [internal]
+
+  api:
+    image: statelite-api:${IMAGE_TAG}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      API_LISTEN: ":8080"
+      DB_MAX_CONNS: "10"
+    depends_on: { postgres: { condition: service_healthy } }
+    ports: ["127.0.0.1:18080:8080"]
+    mem_limit: 128m
+    networks: [internal]
+
+  worker:
+    image: statelite-worker:${IMAGE_TAG}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_MAX_CONNS: "6"
+      HEALTH_LISTEN: ":8081"
+    depends_on: { postgres: { condition: service_healthy } }
+    volumes:
+      - ${PUBLIC_DATA_HOST_DIR}:/srv/public-data
+    mem_limit: 256m
+    networks: [internal]
+
+  web:
+    image: statelite-web:${IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN}
+      API_INTERNAL_URL: http://api:8080
+      PUBLIC_DATA_DIR: /srv/public-data
+      NODE_ORIGINS: ${NODE_ORIGINS}
+      FEATURE_INTERPRETATION: ${FEATURE_INTERPRETATION}
+      FEATURE_TIPS: ${FEATURE_TIPS}
+      NODE_OPTIONS: --max-old-space-size=160
+    volumes:
+      - ${PUBLIC_DATA_HOST_DIR}:/srv/public-data:ro
+    ports: ["127.0.0.1:13000:3000"]
+    mem_limit: 224m
+    networks: [internal]
+
+  node:
+    image: statelite-node:${IMAGE_TAG}
+    restart: unless-stopped
+    network_mode: host                  # TCP ends on the host interface: no Docker NAT, no proxy (rule 2)
+    env_file: node.env
+    volumes:
+      - /var/lib/stl-node/spool:/var/lib/stl-node/spool
+      - /var/lib/stl-node/media:/var/lib/stl-node/media:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    ulimits:
+      nofile: { soft: 65536, hard: 65536 }
+    mem_limit: 192m
+
+volumes:
+  pgdata:
+
+networks:
+  internal:

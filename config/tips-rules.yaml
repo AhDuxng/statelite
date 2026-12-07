@@ -1,0 +1,23 @@
+# Luật gợi ý cải thiện kết nối (F37). Mỗi gợi ý phải nêu số liệu làm căn cứ.
+# Ngưỡng null = luật không chạy. Tắt bằng FEATURE_TIPS=false cho tới khi chủ dự án duyệt.
+version: 1
+maxTips: 3
+rules:
+  - id: wifi_bufferbloat
+    when: { connectionType: wifi }
+    metric: rttDlIncreaseMs
+    threshold: null
+    messageKey: tips.wifiBufferbloat     # chuỗi trong messages/*.json, có chỗ chèn số liệu
+    provisional: true
+  - id: receiver_limited
+    when: { flag: receiver_limited }
+    metric: null
+    threshold: null
+    messageKey: tips.receiverLimited
+    provisional: true
+  - id: client_cpu_bound
+    when: { flag: client_cpu_bound }
+    metric: null
+    threshold: null
+    messageKey: tips.clientCpuBound
+    provisional: true

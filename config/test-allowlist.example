@@ -1,0 +1,2 @@
+# CIDR của máy chạy harness tc/netem, mỗi dòng một CIDR. Phiên từ đây mang net_label=test, không bao giờ công bố.
+# 203.0.113.10/32

@@ -1,0 +1,19 @@
+# Tham số đo mặc định (F32). API đọc khi khởi động và nhúng vào token phiên.
+# Đổi file này không cần phát hành lại web. Xem docs/05-measurement-protocol.md mục 2.
+version: 2
+idleProbeCount: 60     # 59 hiệu RTT để ước lượng jitter RFC 3550 hội tụ khoảng 98%
+probeIntervalMs: 100
+probeTimeoutMs: 2000
+dlStreams: 8         # BBR phía node lấp đầy đường xuống với 8 luồng (docs/12 mục 3.1, 6.1)
+ulStreams: 16        # bên gửi là máy người dùng (CUBIC); nPerf và IETF RPM dùng tới 16 luồng (docs/05 mục 9)
+dlDurationMs: 15000  # giữ 15 s: mỗi pha chứa đúng một mốc tái cấp phát của Starlink
+ulDurationMs: 15000
+gapMs: 1000
+steadySkipMs: 3000
+sampleIntervalMs: 100
+msgSizeInitial: 8192
+msgSizeMax: 1048576
+ulBufferedMax: 4194304
+connectTimeoutMs: 10000  # trình duyệt bắt tay WebSocket lần lượt (RFC 6455 mục 4.1)
+browseRuns: 3
+streamDurationMs: 15000

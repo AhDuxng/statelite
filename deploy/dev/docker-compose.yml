@@ -1,0 +1,76 @@
+# Dev stack: postgres, api, worker, node (self-signed TLS). Web runs with `pnpm --filter web dev`
+# (DEV_API_URL=http://localhost:18080 DEV_DATA_URL=http://localhost:18090).
+# The test allowlist covers loopback and Docker networks so a local browser or `stlctl run` gets a 'test' session.
+name: statelite-dev
+
+x-env: &env
+  DATABASE_URL: postgres://statelite:devpass@postgres:5432/statelite?sslmode=disable
+  APP_ORIGIN: http://localhost:3000
+
+services:
+  postgres:
+    image: postgis/postgis:18-3.6
+    platform: linux/amd64             # postgis publishes amd64 only
+    environment: { POSTGRES_USER: statelite, POSTGRES_PASSWORD: devpass, POSTGRES_DB: statelite }
+    volumes: [pgdata:/var/lib/postgresql]
+    ports: ["127.0.0.1:15432:5432"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U statelite -d statelite"], interval: 3s, retries: 20 }
+
+  api:
+    build: { context: ../.., dockerfile: server/Dockerfile, target: api }
+    environment:
+      <<: *env
+      SESSION_SIGNING_KEY: ${SESSION_SIGNING_KEY:?run stlctl keys gen and export it}
+      TEST_ALLOWLIST: 127.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      TRUSTED_PROXIES: 127.0.0.1/32
+    depends_on: { postgres: { condition: service_healthy } }
+    ports: ["127.0.0.1:18080:8080"]
+
+  volume-init:
+    image: alpine:3.22
+    command: ["chown", "10001:10001", "/srv/public-data"]
+    volumes: [public-data:/srv/public-data]
+
+  worker:
+    build: { context: ../.., dockerfile: server/Dockerfile, target: worker }
+    environment:
+      <<: *env
+      SNAPSHOT_INTERVAL: 1m
+      GEOFEED_URL: ""
+    volumes: [public-data:/srv/public-data]
+    depends_on:
+      postgres: { condition: service_healthy }
+      volume-init: { condition: service_completed_successfully }
+
+  data:
+    image: nginx:1.29-alpine
+    volumes: [public-data:/usr/share/nginx/html:ro]
+    ports: ["127.0.0.1:18090:80"]
+
+  basemap:
+    image: nginx:1.29-alpine
+    volumes: [../../data/basemap/out:/usr/share/nginx/html:ro]
+    ports: ["127.0.0.1:18091:80"]
+
+  node:
+    build: { context: ../.., dockerfile: server/Dockerfile, target: node }
+    environment:
+      NODE_ID: dev1
+      NODE_PUBLIC_HOST: localhost:18443
+      APP_ORIGIN: http://localhost:3000
+      CENTRAL_URL: http://api:8080
+      NODE_API_KEY: ${NODE_API_KEY:-unset}
+      SESSION_VERIFY_KEY: ${SESSION_VERIFY_KEY:?}
+      NODE_LISTEN: ":8443"
+      NODE_TLS_MODE: self
+      NODE_CC_ALGO: cubic
+      METRICS_LISTEN: ":9100"
+    volumes:
+      - spool:/var/lib/stl-node/spool
+      - ../../data/media/out:/var/lib/stl-node/media:ro
+    ports: ["127.0.0.1:18443:8443"]
+
+volumes:
+  pgdata:
+  public-data:
+  spool:

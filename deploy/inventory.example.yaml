@@ -1,0 +1,37 @@
+# Statelite: danh sách máy chủ. Chủ dự án điền giá trị thật, lưu thành inventory.yaml (không commit).
+app:
+  domain: statelite.example            # APP_DOMAIN
+  nodeDomain: node.statelite.example  # node sẽ là hn1.<node_domain>, jp1.<node_domain>
+  acmeEmail: CHANGE_ME@example.com
+
+central:
+  host: CHANGE_ME                      # IPv4 công khai
+  sshUser: CHANGE_ME
+  os: ubuntu-24.04
+  sizing: { vcpu: 4, ramGb: 8, diskGb: 160 }   # đề xuất, kiểm lại ở M7
+
+nodes:
+  - id: hn1
+    name: "Hà Nội"
+    region: VN-HN
+    host: CHANGE_ME                    # IP công khai, không NAT
+    ipv6: CHANGE_ME
+    sshUser: CHANGE_ME
+    portSpeed: 1Gbps                  # bắt buộc: cổng riêng, không burst
+    monthlyTrafficTb: CHANGE_ME      # >= 10 hoặc không giới hạn
+    phase: mvp
+  - id: jp1
+    name: "Nhật Bản"
+    region: JP-13                      # Tokyo (chưa chốt)
+    host: CHANGE_ME
+    ipv6: CHANGE_ME
+    sshUser: CHANGE_ME
+    portSpeed: 1Gbps
+    monthlyTrafficTb: CHANGE_ME
+    phase: v1
+
+backup:
+  target: CHANGE_ME                    # nơi lưu bản sao lưu ngoài máy chủ trung tâm
+
+testAllowlist:                        # CIDR của máy chạy harness tc/netem
+  - CHANGE_ME/32

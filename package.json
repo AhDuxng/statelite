@@ -1,0 +1,21 @@
+{
+  "name": "statelite",
+  "private": true,
+  "packageManager": "pnpm@12.3.4",
+  "scripts": {
+    "gen": "pnpm --filter @statelite/api-client gen",
+    "test": "pnpm -r test",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "build:web": "pnpm --filter web build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.0.0",
+    "prettier": "^3.10.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}

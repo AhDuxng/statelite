@@ -1,0 +1,4 @@
+# Gợi ý cho /etc/chrony/chrony.conf trên node. Chọn máy chủ NTP gần node.
+pool pool.ntp.org iburst maxsources 4
+makestep 1.0 3
+rtcsync

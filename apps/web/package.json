@@ -1,0 +1,46 @@
+{
+  "name": "web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "predev": "node scripts/copyMaplibreWorker.mjs",
+    "dev": "next dev",
+    "prebuild": "node scripts/copyMaplibreWorker.mjs",
+    "build": "next build",
+    "start": "next start",
+    "test": "vitest run",
+    "lint": "eslint . && tsc --noEmit",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource/montserrat": "^5.3.0",
+    "@fontsource/roboto": "^5.3.0",
+    "@maplibre/maplibre-gl-style-spec": "27.1.0",
+    "@protomaps/basemaps": "^5.7.2",
+    "@radix-ui/react-dialog": "^1.3.2",
+    "@statelite/api-client": "workspace:*",
+    "@statelite/engine": "workspace:*",
+    "@tanstack/react-query": "^5.108.4",
+    "hls.js": "^1.7.4",
+    "maplibre-gl": "^6.21.0",
+    "next": "^16.5.0",
+    "next-intl": "^4.16.3",
+    "openapi-fetch": "^0.17.0",
+    "pmtiles": "^4.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "uplot": "^1.6.32",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/geojson": "^7946.0.16",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.2.0",
+    "tailwindcss": "^4.3.5",
+    "vitest": "^5.1.2"
+  }
+}

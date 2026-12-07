@@ -1,0 +1,8 @@
+# Temporary vhost until the certificate exists: answers the ACME challenge (certbot --nginx) and nothing else.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name ${APP_DOMAIN};
+    server_tokens off;
+    location / { return 404; }
+}

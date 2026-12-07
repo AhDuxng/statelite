@@ -1,0 +1,26 @@
+{
+  "name": "@statelite/engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./session": "./src/session.ts",
+    "./protocol": "./src/protocol.ts",
+    "./workerApi": "./src/workerApi.ts",
+    "./stream": "./src/stream.ts",
+    "./worker": "./src/worker.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "bundle": "rolldown src/worker.ts --format esm --file dist/worker.js"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/ws": "^8.18.2",
+    "rolldown": "1.3.4",
+    "vitest": "^5.1.2",
+    "ws": "^8.23.1"
+  }
+}

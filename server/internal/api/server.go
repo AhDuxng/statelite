@@ -1,0 +1,321 @@
+package api
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/netip"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/riverqueue/river"
+
+	"github.com/statelite/statelite/server/internal/interpret"
+	"github.com/statelite/statelite/server/internal/netclass"
+	"github.com/statelite/statelite/server/internal/protocol"
+	"github.com/statelite/statelite/server/internal/ratelimit"
+	"github.com/statelite/statelite/server/internal/store"
+	"github.com/statelite/statelite/server/internal/token"
+)
+
+type Config struct {
+	AppOrigin         string
+	CookieSecure      bool
+	TrustedProxies    []netip.Prefix
+	Allowlist         []netip.Prefix
+	DefaultNodeRegion string
+	HeartbeatWindow   time.Duration
+	RateDevicePerHour int
+	RateIPPerHour     int
+	AllowHidePoint    bool
+	FeatureInterpret  bool
+	EngineVersion     string
+	EstimateDlMbps    float64
+	EstimateUlMbps    float64
+	NodeScheme        string
+}
+
+type Server struct {
+	cfg        Config
+	store      *store.Store
+	signer     *token.Signer
+	params     protocol.Params
+	thresholds *interpret.Thresholds
+	river      *river.Client[pgxTx]
+	logger     *slog.Logger
+	table      atomic.Pointer[netclass.Table]
+	location   *time.Location
+
+	sessionDevice *ratelimit.Limiter
+	sessionIP     *ratelimit.Limiter
+	connectionIP  *ratelimit.Limiter
+	csvDevice     *ratelimit.Limiter
+
+	compareMu    sync.Mutex
+	compareRows  []store.StatRow
+	compareUntil time.Time
+}
+
+func NewServer(cfg Config, st *store.Store, signer *token.Signer, params protocol.Params, thresholds *interpret.Thresholds, riverClient *river.Client[pgxTx], logger *slog.Logger) *Server {
+	loc, err := time.LoadLocation("Asia/Ho_Chi_Minh")
+	if err != nil {
+		loc = time.FixedZone("ICT", 7*3600)
+	}
+	s := &Server{
+		cfg: cfg, store: st, signer: signer, params: params, thresholds: thresholds, river: riverClient, logger: logger, location: loc,
+		sessionDevice: ratelimit.New(cfg.RateDevicePerHour, time.Hour),
+		sessionIP:     ratelimit.New(cfg.RateIPPerHour, time.Hour),
+		connectionIP:  ratelimit.New(30, time.Minute),
+		csvDevice:     ratelimit.New(30, time.Hour),
+	}
+	s.table.Store(netclass.NewTable(0, nil, cfg.Allowlist))
+	return s
+}
+
+func (s *Server) ReloadGeofeed(ctx context.Context) error {
+	id, prefixes, err := s.store.LatestGeofeed(ctx)
+	if err != nil {
+		return fmt.Errorf("load geofeed: %w", err)
+	}
+	if current := s.table.Load(); current != nil && current.SnapshotID == id && id != 0 {
+		return nil
+	}
+	list := make([]netclass.Prefix, len(prefixes))
+	for i, p := range prefixes {
+		list[i] = netclass.Prefix{Prefix: p.Prefix, Country: p.Country, Region: p.Region, City: p.City, Pop: p.Pop}
+	}
+	s.table.Store(netclass.NewTable(id, list, s.cfg.Allowlist))
+	s.logger.Info("geofeed loaded", "snapshotId", id, "prefixes", len(list))
+	return nil
+}
+
+func (s *Server) RunGeofeedReloader(ctx context.Context) {
+	ticker := time.NewTicker(5 * time.Minute)
+	defer ticker.Stop()
+	for {
+		if err := s.ReloadGeofeed(ctx); err != nil {
+			s.logger.Warn("geofeed reload", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	mux.HandleFunc("GET /readyz", s.handleReady)
+
+	mux.HandleFunc("GET /v1/nodes", s.handleNodes)
+	mux.HandleFunc("POST /v1/sessions", s.handleCreateSession)
+	mux.HandleFunc("POST /v1/sessions/{id}/context", s.handleContext)
+	mux.HandleFunc("GET /v1/sessions/{id}", s.handleGetSession)
+	mux.HandleFunc("DELETE /v1/sessions/{id}", s.handleDeleteSession)
+	mux.HandleFunc("GET /v1/sessions/{id}/compare", s.handleCompare)
+	mux.HandleFunc("GET /v1/sessions/{id}/insights", s.handleInsights)
+	mux.HandleFunc("POST /v1/sessions/{id}/visibility", s.handleVisibility)
+	mux.HandleFunc("GET /v1/sessions/{id}/samples.csv", s.handleSamplesCSV)
+	mux.HandleFunc("GET /v1/me/sessions", s.handleHistory)
+	mux.HandleFunc("GET /v1/me/sessions.csv", s.handleHistoryCSV)
+	mux.HandleFunc("DELETE /v1/me", s.handleDeleteMe)
+	mux.HandleFunc("GET /v1/me/usage", s.handleUsage)
+	mux.HandleFunc("GET /v1/share/{shareId}", s.handleShare)
+	mux.HandleFunc("GET /v1/connection", s.handleConnection)
+	mux.HandleFunc("GET /v1/methodology", s.handleMethodology)
+	mux.HandleFunc("GET /v1/reports", s.handleReports)
+	mux.HandleFunc("GET /v1/reports/{period}", s.handleReport)
+
+	mux.HandleFunc("PUT /internal/v1/sessions/{sid}/raw", s.handleIngest)
+	mux.HandleFunc("POST /internal/v1/nodes/{nid}/heartbeat", s.handleHeartbeat)
+	return s.middleware(mux)
+}
+
+type ctxKey int
+
+const requestIDKey ctxKey = 1
+
+func (s *Server) middleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		reqID := newRequestID()
+		w.Header().Set("X-Request-Id", reqID)
+		ctx := context.WithValue(r.Context(), requestIDKey, reqID)
+		r = r.WithContext(ctx)
+		if !strings.HasPrefix(r.URL.Path, "/internal/") && r.ContentLength > 64<<10 {
+			s.writeError(w, r, http.StatusRequestEntityTooLarge, "invalid_request", "body too large")
+			return
+		}
+		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		defer func() {
+			if v := recover(); v != nil {
+				s.logger.Error("panic", "requestId", reqID, "path", r.URL.Path, "panic", fmt.Sprint(v))
+				s.writeError(rec, r, http.StatusInternalServerError, "internal", "internal error")
+			}
+			if r.URL.Path != "/healthz" && r.URL.Path != "/readyz" {
+				s.logger.Info("http", "requestId", reqID, "method", r.Method, "path", r.URL.Path, "status", rec.status, "tookMs", time.Since(start).Milliseconds())
+			}
+		}()
+		next.ServeHTTP(rec, r)
+	})
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *statusRecorder) WriteHeader(status int) {
+	r.status = status
+	r.ResponseWriter.WriteHeader(status)
+}
+
+func (r *statusRecorder) Flush() {
+	if f, ok := r.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+func newRequestID() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+func requestID(r *http.Request) string {
+	id, _ := r.Context().Value(requestIDKey).(string)
+	return id
+}
+
+func (s *Server) writeError(w http.ResponseWriter, r *http.Request, status int, code, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{"code": code, "message": message, "requestId": requestID(r)}})
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func decodeJSON(w http.ResponseWriter, r *http.Request, v any) error {
+	body := http.MaxBytesReader(w, r.Body, 64<<10)
+	dec := json.NewDecoder(body)
+	if err := dec.Decode(v); err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	return nil
+}
+
+func dbCtx(r *http.Request) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(r.Context(), 3*time.Second)
+}
+
+func (s *Server) handleReady(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := dbCtx(r)
+	defer cancel()
+	if err := s.store.Pool().Ping(ctx); err != nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+}
+
+// clientIP trusts X-Forwarded-For only when the TCP peer is a configured proxy (the host nginx);
+// otherwise any client could spoof its address and bypass the Starlink check and rate limits.
+func (s *Server) clientIP(r *http.Request) (netip.Addr, bool) {
+	peer, err := netip.ParseAddrPort(r.RemoteAddr)
+	if err != nil {
+		return netip.Addr{}, false
+	}
+	addr := peer.Addr().Unmap()
+	for _, p := range s.cfg.TrustedProxies {
+		if p.Contains(addr) {
+			if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
+				first := strings.TrimSpace(strings.Split(fwd, ",")[0])
+				if a, err := netip.ParseAddr(first); err == nil {
+					return a.Unmap(), true
+				}
+			}
+			break
+		}
+	}
+	return addr, true
+}
+
+const deviceCookie = "sl_dev"
+
+func (s *Server) currentDevice(r *http.Request) (string, bool) {
+	c, err := r.Cookie(deviceCookie)
+	if err != nil {
+		return "", false
+	}
+	id, secretB64, ok := strings.Cut(c.Value, ".")
+	if !ok || uuid.Validate(id) != nil {
+		return "", false
+	}
+	secret, err := base64.RawURLEncoding.DecodeString(secretB64)
+	if err != nil || len(secret) != 32 {
+		return "", false
+	}
+	ctx, cancel := dbCtx(r)
+	defer cancel()
+	hash, err := s.store.DeviceSecretHash(ctx, id)
+	if err != nil || subtle.ConstantTimeCompare(hash, store.HashSecret(secret)) != 1 {
+		return "", false
+	}
+	_ = s.store.TouchDevice(ctx, id)
+	return id, true
+}
+
+func (s *Server) ensureDevice(w http.ResponseWriter, r *http.Request) (string, error) {
+	if id, ok := s.currentDevice(r); ok {
+		return id, nil
+	}
+	id := uuid.NewString()
+	secret := make([]byte, 32)
+	if _, err := rand.Read(secret); err != nil {
+		return "", err
+	}
+	ctx, cancel := dbCtx(r)
+	defer cancel()
+	if err := s.store.CreateDevice(ctx, id, store.HashSecret(secret)); err != nil {
+		return "", fmt.Errorf("create device: %w", err)
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: deviceCookie, Value: id + "." + base64.RawURLEncoding.EncodeToString(secret),
+		Path: "/", HttpOnly: true, Secure: s.cfg.CookieSecure, SameSite: http.SameSiteLaxMode,
+		MaxAge: 2 * 365 * 24 * 3600,
+	})
+	return id, nil
+}
+
+func (s *Server) requireDevice(w http.ResponseWriter, r *http.Request) (string, bool) {
+	id, ok := s.currentDevice(r)
+	if !ok {
+		s.writeError(w, r, http.StatusUnauthorized, "device_required", "device cookie missing or invalid")
+	}
+	return id, ok
+}
+
+func (s *Server) rateLimited(w http.ResponseWriter, r *http.Request, retry time.Duration) {
+	secs := int(retry.Seconds()) + 1
+	w.Header().Set("Retry-After", fmt.Sprint(secs))
+	s.writeError(w, r, http.StatusTooManyRequests, "rate_limited", "too many requests")
+}

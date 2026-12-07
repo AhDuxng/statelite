@@ -1,0 +1,71 @@
+# Máy chủ trung tâm: nơi lưu mọi dữ liệu. Khung, chưa chạy thử trên máy thật.
+name: statelite-central
+
+services:
+  postgres:
+    image: postgis/postgis:18-3.6
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql        # PostgreSQL 18+: không dùng .../data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      retries: 5
+    networks: [internal]                  # không mở cổng ra ngoài
+
+  api:
+    build: { context: ../.., dockerfile: server/Dockerfile, target: api }
+    restart: unless-stopped
+    env_file: .env
+    depends_on: { postgres: { condition: service_healthy } }
+    volumes:
+      - ../../config:/etc/statelite:ro
+    networks: [internal]
+
+  worker:
+    build: { context: ../.., dockerfile: server/Dockerfile, target: worker }
+    restart: unless-stopped
+    env_file: .env
+    depends_on: { postgres: { condition: service_healthy } }
+    volumes:
+      - public-data:/srv/public-data
+      - ../../config:/etc/statelite:ro
+    networks: [internal]
+
+  web:
+    build: { context: ../.., dockerfile: apps/web/Dockerfile }
+    restart: unless-stopped
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN}
+      API_INTERNAL_URL: http://api:8080
+      FEATURE_INTERPRETATION: ${FEATURE_INTERPRETATION}
+      FEATURE_TIPS: ${FEATURE_TIPS}
+    networks: [internal]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - public-data:/srv/public-data:ro
+      - tiles:/srv/tiles:ro
+    depends_on: [api, web]
+    networks: [internal]
+
+volumes:
+  pgdata:
+  public-data:
+  tiles:
+  caddy_data:
+
+networks:
+  internal:

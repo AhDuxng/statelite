@@ -1,0 +1,15 @@
+# Node đo. Không đặt reverse proxy trước node (xem CLAUDE.md, quy tắc 2).
+name: statelite-node
+
+services:
+  stl-node:
+    build: { context: ../.., dockerfile: server/Dockerfile, target: node }
+    restart: unless-stopped
+    network_mode: host                  # TCP kết thúc trên giao diện của máy, không qua NAT Docker
+    env_file: .env
+    volumes:
+      - /var/lib/stl-node/spool:/var/lib/stl-node/spool   # đĩa thật, không tmpfs
+      - /var/lib/stl-node/media:/var/lib/stl-node/media:ro
+      - /var/lib/stl-node/certs:/var/lib/stl-node/certs
+    ulimits:
+      nofile: { soft: 65536, hard: 65536 }
