@@ -60,8 +60,25 @@ func (s *Server) serveLogged(w http.ResponseWriter, r *http.Request, sess *Sessi
 	}
 	tStart := sess.now()
 	cw := &countingResponse{ResponseWriter: w, status: http.StatusOK}
-	http.ServeFile(cw, r, clean)
+	serveFile(cw, r, clean)
 	sess.addHTTP(protocol.HTTPRecord{Type: "http", Path: logPath, TStart: tStart, TEnd: sess.now(), Bytes: cw.bytes.Load(), Status: cw.status})
+}
+
+// serveFile avoids http.ServeFile, which answers any path ending in /index.html with a redirect and so breaks the
+// browse test's index.html object.
+func serveFile(w http.ResponseWriter, r *http.Request, file string) {
+	f, err := os.Open(file)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || info.IsDir() {
+		http.NotFound(w, r)
+		return
+	}
+	http.ServeContent(w, r, info.Name(), info.ModTime(), f)
 }
 
 func (s *Server) handlePageManifest(w http.ResponseWriter, r *http.Request) {
