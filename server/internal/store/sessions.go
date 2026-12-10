@@ -82,6 +82,48 @@ func (s *Store) SetContext(ctx context.Context, sessionID, deviceID string, c Se
 	return nil
 }
 
+var ErrUnknownProvince = errors.New("unknown province")
+
+// SetProvince records a province chosen by hand instead of a point. The province table holds only
+// Vietnamese provinces, so the session's country becomes VN.
+func (s *Store) SetProvince(ctx context.Context, sessionID, deviceID, code string) error {
+	var known bool
+	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM province WHERE code = $1)`, code).Scan(&known); err != nil {
+		return fmt.Errorf("check province: %w", err)
+	}
+	if !known {
+		return ErrUnknownProvince
+	}
+	tag, err := s.pool.Exec(ctx, `
+		UPDATE session SET location = NULL, loc_accuracy_m = NULL, loc_source = 'province', province_code = $3, country_code = 'VN'
+		WHERE id = $1 AND device_id = $2 AND status <> 'deleted'`, sessionID, deviceID, code)
+	if err != nil {
+		return fmt.Errorf("set province: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// PinCountryConflict reports whether the point lies inside a country other than the session's geofeed
+// country. A point at sea, or a session without a geofeed country, is never a conflict.
+func (s *Store) PinCountryConflict(ctx context.Context, sessionID, deviceID string, lat, lon float64) (bool, error) {
+	var conflict bool
+	err := s.pool.QueryRow(ctx, `
+		SELECT coalesce((SELECT c.iso2 FROM country c
+			WHERE ST_Covers(c.geom, ST_SetSRID(ST_MakePoint($4::float8, $3::float8), 4326)::geography) LIMIT 1) <> s.geofeed_country, false)
+		FROM session s
+		WHERE s.id = $1 AND s.device_id = $2 AND s.status <> 'deleted'`, sessionID, deviceID, lat, lon).Scan(&conflict)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("pin country: %w", err)
+	}
+	return conflict, nil
+}
+
 type SessionView struct {
 	ID              string
 	DeviceID        string
@@ -137,6 +179,11 @@ type ResultRow struct {
 	JitterMs           *float64
 	PdvMs              *float64
 	ProbeLossPct       *float64
+	LossIdlePct        *float64
+	LossDlPct          *float64
+	LossUlPct          *float64
+	LossDownPct        *float64
+	LossUpPct          *float64
 	TCPEfficiencyPctDl *float64
 	DlStreamsUsed      *int
 	UlStreamsUsed      *int
@@ -157,7 +204,8 @@ const resultColumns = `r.calc_version, r.cc_algo, r.is_full_test, r.flags,
 	r.rtt_ul_p50, r.rtt_ul_p95, r.rtt_ul_mean, r.buffer_delay_pct_dl, r.buffer_delay_pct_ul,
 	r.jitter_ms, r.pdv_ms, r.probe_loss_pct, r.tcp_efficiency_pct_dl, r.dl_streams_used, r.ul_streams_used,
 	r.browse_ms_median, r.stream_startup_ms, r.stream_stalls, r.stream_stall_ms, r.stream_max_level,
-	r.stream_native_hls, r.data_used_mb`
+	r.stream_native_hls, r.data_used_mb,
+	r.loss_idle_pct, r.loss_dl_pct, r.loss_ul_pct, r.loss_down_pct, r.loss_up_pct`
 
 func (r *ResultRow) scanTargets() []any {
 	return []any{&r.CalcVersion, &r.CcAlgo, &r.IsFullTest, &r.Flags,
@@ -167,7 +215,8 @@ func (r *ResultRow) scanTargets() []any {
 		&r.RttUlP50, &r.RttUlP95, &r.RttUlMean, &r.BufferDelayPctDl, &r.BufferDelayPctUl,
 		&r.JitterMs, &r.PdvMs, &r.ProbeLossPct, &r.TCPEfficiencyPctDl, &r.DlStreamsUsed, &r.UlStreamsUsed,
 		&r.BrowseMsMedian, &r.StreamStartupMs, &r.StreamStalls, &r.StreamStallMs, &r.StreamMaxLevel,
-		&r.StreamNativeHls, &r.DataUsedMb}
+		&r.StreamNativeHls, &r.DataUsedMb,
+		&r.LossIdlePct, &r.LossDlPct, &r.LossUlPct, &r.LossDownPct, &r.LossUpPct}
 }
 
 const viewQuery = `

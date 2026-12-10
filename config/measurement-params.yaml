@@ -1,6 +1,6 @@
 # Tham số đo mặc định (F32). API đọc khi khởi động và nhúng vào token phiên.
 # Đổi file này không cần phát hành lại web. Xem docs/05-measurement-protocol.md mục 2.
-version: 2
+version: 3
 idleProbeCount: 60     # 59 hiệu RTT để ước lượng jitter RFC 3550 hội tụ khoảng 98%
 probeIntervalMs: 100
 probeTimeoutMs: 2000
@@ -17,3 +17,5 @@ ulBufferedMax: 4194304
 connectTimeoutMs: 10000  # trình duyệt bắt tay WebSocket lần lượt (RFC 6455 mục 4.1)
 browseRuns: 3
 streamDurationMs: 15000
+udpIntervalMs: 5       # probe UDP 5 ms một gói: pha rảnh 6 s cho khoảng 1.200 mẫu, đủ ≥ 1.001 để phân vị 99,9 của PDV không trùng giá trị lớn nhất (RFC 5481)
+udpTimeoutMs: 3000     # Tmax của RFC 6673: gói về muộn hơn tính là mất; Cloudflare chờ 3 s trong ví dụ cấu hình

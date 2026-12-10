@@ -26,6 +26,14 @@ export interface SessionCallbacks {
   onPhase: (phase: PhaseName, state: 'start' | 'end', durationMs: number | null) => void;
   onLog: (message: string) => void;
   requestStream: (url: string, durationMs: number) => Promise<StreamPayload>;
+  udp?: UdpBridge;
+}
+
+export interface UdpBridge {
+  offer: () => Promise<string | null>;
+  accept: (answer: string) => void;
+  report: () => Promise<string | null>;
+  close: () => void;
 }
 
 export interface RunningSession {
@@ -70,6 +78,7 @@ export function startSession(options: SessionOptions, callbacks: SessionCallback
     abortController.abort();
     loopDelay.stop();
     closeStreams();
+    callbacks.udp?.close();
     if (control.readyState === WebSocket.OPEN || control.readyState === WebSocket.CONNECTING) {
       control.close(1000);
     }
@@ -112,6 +121,11 @@ export function startSession(options: SessionOptions, callbacks: SessionCallback
     }
   }
 
+  async function openUdp() {
+    const offer = (await callbacks.udp?.offer().catch(() => null)) ?? null;
+    send(offer ? { type: 'udp_offer', sdp: offer } : { type: 'udp_skip' });
+  }
+
   control.onmessage = (event: MessageEvent) => {
     if (typeof event.data !== 'string') return;
     const message = parseNodeMessage(event.data);
@@ -122,6 +136,15 @@ export function startSession(options: SessionOptions, callbacks: SessionCallback
         return;
       case 'hello':
         callbacks.onLog(`hello ${message.node} protocol ${message.protocol}`);
+        void openUdp();
+        return;
+      case 'udp_answer':
+        callbacks.udp?.accept(message.sdp);
+        return;
+      case 'udp_report_request':
+        void callbacks.udp?.report().then((received) => {
+          if (received !== null) send({ type: 'udp_report', received });
+        });
         return;
       case 'open_streams': {
         const set = openDataStreams({

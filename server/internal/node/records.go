@@ -9,7 +9,7 @@ import (
 func (sess *Session) records(cfg Config, endReason string) (string, []any) {
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
-	out := make([]any, 0, 2+len(sess.conns)+len(sess.tcp)+len(sess.probes)+len(sess.phases)+len(sess.httpRecords)+len(sess.client)+len(sess.clientEvents))
+	out := make([]any, 0, 2+len(sess.conns)+len(sess.tcp)+len(sess.probes)+len(sess.udpProbes)+2+len(sess.phases)+len(sess.httpRecords)+len(sess.client)+len(sess.clientEvents))
 	out = append(out, protocol.Header{
 		Type: "header", Format: protocol.SpoolFormat, Protocol: protocol.Version,
 		Sid: sess.sid, Nid: cfg.NodeID, NodeVersion: cfg.Version, CcAlgo: sess.ccAlgo,
@@ -34,6 +34,15 @@ func (sess *Session) records(cfg Config, endReason string) (string, []any) {
 	}
 	for _, r := range sess.probes {
 		out = append(out, r)
+	}
+	for _, r := range sess.udpProbes {
+		out = append(out, r)
+	}
+	if sess.udpStatus != nil {
+		out = append(out, *sess.udpStatus)
+	}
+	if sess.udpReport != nil {
+		out = append(out, *sess.udpReport)
 	}
 	for _, r := range sess.phases {
 		out = append(out, r)

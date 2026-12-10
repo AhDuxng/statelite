@@ -1,14 +1,20 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { fetchJson } from '@/lib/apiClient';
 import type { SearchEntry } from '@/lib/search';
 import type { CountryList, PointCollection, ProvinceCollection, SnapshotMeta } from '@/lib/snapshot';
 
-const staleTime = 5 * 60_000;
+const staleTime = 60_000;
+
+export const provincesQuery = queryOptions({
+  queryKey: ['data', 'provinces'],
+  queryFn: () => fetchJson<ProvinceCollection>('/data/provinces.json'),
+  staleTime,
+});
 
 export function useMapData(searchEnabled: boolean) {
-  const provinces = useQuery({ queryKey: ['data', 'provinces'], queryFn: () => fetchJson<ProvinceCollection>('/data/provinces.json'), staleTime });
+  const provinces = useQuery(provincesQuery);
   const countries = useQuery({ queryKey: ['data', 'countries'], queryFn: () => fetchJson<CountryList>('/data/countries.json'), staleTime });
   const points = useQuery({ queryKey: ['data', 'points'], queryFn: () => fetchJson<PointCollection>('/data/points.geojson'), staleTime });
   const meta = useQuery({ queryKey: ['data', 'meta'], queryFn: () => fetchJson<SnapshotMeta>('/data/meta.json'), staleTime });

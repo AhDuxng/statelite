@@ -17,6 +17,8 @@ export function ResultMetricsPanel({ metrics }: { metrics: Metrics }) {
   const pair = (a: number | null | undefined, b: number | null | undefined) =>
     unit === 'mbit' ? t('pairMbps', { a: speed(a), b: speed(b) }) : t('pairMBps', { a: speed(a), b: speed(b) });
   const ms = (value: number | null | undefined) => (value === null || value === undefined ? common('dash') : t('valueMs', { value: formatMs(value, locale) }));
+  const pct = (value: number | null | undefined) => (value === null || value === undefined ? common('dash') : formatNumber(value, locale, 1));
+  const hasLoss = metrics.lossIdlePct != null || metrics.lossDlPct != null || metrics.lossUlPct != null;
   return (
     <>
       <PrimaryMetrics
@@ -38,15 +40,22 @@ export function ResultMetricsPanel({ metrics }: { metrics: Metrics }) {
         keyHeader={t('colMetric')}
         valueHeader={t('colValue')}
         rows={[
-          { key: t('rowDl'), value: pair(metrics.dlMbpsMean, metrics.dlMbpsP90) },
-          { key: t('rowUl'), value: pair(metrics.ulMbpsMean, metrics.ulMbpsP90) },
+          { key: t('rowDl'), value: pair(metrics.dlMbpsSteady ?? metrics.dlMbpsMean, metrics.dlMbpsP90) },
+          { key: t('rowUl'), value: pair(metrics.ulMbpsSteady ?? metrics.ulMbpsMean, metrics.ulMbpsP90) },
           { key: t('rowJitter'), value: ms(metrics.jitterMs) },
+          { key: t('rowPdv'), value: ms(metrics.pdvMs) },
           {
             key: t('rowLoss'),
+            value: hasLoss
+              ? t('lossTriple', { idle: pct(metrics.lossIdlePct), dl: pct(metrics.lossDlPct), ul: pct(metrics.lossUlPct) })
+              : common('dash'),
+          },
+          {
+            key: t('rowLossDirection'),
             value:
-              metrics.probeLossPct === null || metrics.probeLossPct === undefined
-                ? common('dash')
-                : t('valuePct', { value: formatNumber(metrics.probeLossPct, locale, 1) }),
+              metrics.lossDownPct != null
+                ? t('lossPair', { down: pct(metrics.lossDownPct), up: pct(metrics.lossUpPct) })
+                : common('dash'),
           },
         ]}
       />

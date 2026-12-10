@@ -8,13 +8,14 @@
     "./protocol": "./src/protocol.ts",
     "./workerApi": "./src/workerApi.ts",
     "./stream": "./src/stream.ts",
-    "./worker": "./src/worker.ts"
+    "./worker": "./src/worker.ts",
+    "./udpEcho": "./src/udpEcho.ts"
   },
   "scripts": {
     "test": "vitest run",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "bundle": "rolldown src/worker.ts --format esm --file dist/worker.js"
+    "bundle": "rolldown src/worker.ts --format esm --file dist/worker.js && rolldown src/udpEcho.ts --format esm --file dist/udpEcho.js"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

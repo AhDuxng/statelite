@@ -53,7 +53,7 @@ func Compare(rows []store.StatRow, in CompareInput) CompareResult {
 	}
 	scoped := filter(rows, func(r store.StatRow) bool { return inScope(r, scope) })
 	others := filter(scoped, func(r store.StatRow) bool { return r.DeviceID != in.DeviceID })
-	if scope != CountryVN && len(DeviceMedians(others, in.Metric)) < MinDevices {
+	if scope != CountryVN && len(DeviceMedians(others, in.Metric)) < MinCompareDevices {
 		scope = CountryVN
 		scoped = filter(rows, func(r store.StatRow) bool { return inScope(r, scope) })
 		others = filter(scoped, func(r store.StatRow) bool { return r.DeviceID != in.DeviceID })
@@ -64,7 +64,7 @@ func Compare(rows []store.StatRow, in CompareInput) CompareResult {
 	}
 	otherMedians := DeviceMedians(others, in.Metric)
 	res.NDevices = len(otherMedians)
-	if in.Value != nil && len(otherMedians) >= MinDevices {
+	if in.Value != nil && len(otherMedians) >= MinCompareDevices {
 		beaten := 0
 		for _, x := range otherMedians {
 			if (!in.LowerIsBetter && x < *in.Value) || (in.LowerIsBetter && x > *in.Value) {
@@ -83,7 +83,7 @@ func groups(scoped []store.StatRow, m Metric) []Group {
 	var out []Group
 	add := func(key string, rows []store.StatRow) {
 		medians := DeviceMedians(rows, m)
-		if len(medians) < MinDevices {
+		if len(medians) < MinCompareDevices {
 			return
 		}
 		sessions := 0

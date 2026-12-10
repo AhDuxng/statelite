@@ -6,6 +6,7 @@ dev:
 test:
 	cd server && go test ./...
 	pnpm -r test
+	python3 -I tools/netem/test_trace.py
 
 lint:
 	cd server && go vet ./... && test -z "$$(gofmt -l .)"

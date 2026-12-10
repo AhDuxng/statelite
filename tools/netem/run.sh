@@ -2,6 +2,10 @@
 # Accuracy harness (docs/12-testing.md §3). Run as root on Linux from the directory build.sh produced:
 #   sudo ./run.sh [--repeats 5] [--scenarios "rate10 rate50"] [--clients "browser go"] [--sweep] [--out DIR]
 #                 [--scenario "name dlMbit ulMbit oneWayDelayMs lossPct queueMs streams"]...  (replaces the defaults)
+#                 [--trace traces/starlink-vn-20261207.json]... [--trace-queue-ms 60] [--trace-stride 60]
+# --trace adds a scenario that replays a recorded Starlink link (trace.py) instead of fixed shaping; its name is the file
+# name without .json. Repeat r starts at trace second (r-1)*stride. Each client gets its own iperf3 runs, started so that
+# their steady window covers the same trace seconds as the session's (docs/12-testing.md §3.3).
 # Three network namespaces: client (Chromium, stlctl, iperf3 -c, ping) -> router (netem delay/loss, tbf rate/queue) -> server (stl-node, iperf3 -s).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -10,6 +14,9 @@ clients="browser go"
 selected=""
 sweep=0
 custom=()
+traces=()
+traceQueueMs=60
+traceStride=60
 out="$here/out"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -18,6 +25,9 @@ while [ $# -gt 0 ]; do
     --clients) clients="$2"; shift 2 ;;
     --sweep) sweep=1; shift ;;
     --scenario) custom+=("$2"); shift 2 ;;
+    --trace) traces+=("$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"); shift 2 ;;
+    --trace-queue-ms) traceQueueMs="$2"; shift 2 ;;
+    --trace-stride) traceStride="$2"; shift 2 ;;
     --out) out="$2"; shift 2 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
@@ -39,6 +49,9 @@ scenarios=(
 if [ "$sweep" = 1 ]; then
   for n in 4 6 8 12; do scenarios+=("sweep$n 200 200 15 0.5 50 $n"); done
 fi
+for trace in "${traces[@]}"; do
+  scenarios+=("$(python3 -I "$here/trace.py" scenario --trace "$trace" --queue-ms "$traceQueueMs")")
+done
 
 work="$(mktemp -d /tmp/stl-netem.XXXXXX)"
 chmod 755 "$work"
@@ -75,7 +88,7 @@ eval "$("$here/stlctl" keys gen)"
 export SESSION_SIGNING_KEY
 mkdir -p "$work/spool" "$work/media" "$out"
 s env NODE_ID=netem NODE_PUBLIC_HOST=10.77.2.2 APP_ORIGIN=http://127.0.0.1:8090 CENTRAL_URL=http://127.0.0.1:9 \
-  NODE_API_KEY=harness SESSION_VERIFY_KEY="$SESSION_VERIFY_KEY" NODE_LISTEN=10.77.2.2:8443 NODE_TLS_MODE=self \
+  NODE_API_KEY=harness SESSION_VERIFY_KEY="$SESSION_VERIFY_KEY" NODE_LISTEN=10.77.2.2:8443 NODE_UDP_LISTEN=10.77.2.2:8443 NODE_TLS_MODE=self \
   NODE_CHECK_CLIENT_IP=false NODE_MAX_SESSIONS=1 SPOOL_DIR="$work/spool" MEDIA_DIR="$work/media" \
   METRICS_LISTEN=127.0.0.1:9100 UPLOAD_BACKOFF_MAX=24h "$here/stl-node" >"$out/node.log" 2>&1 &
 pids+=($!)
@@ -155,15 +168,50 @@ runGo() {
   f="$(spoolFor "$sid")" && "$here/stlctl" spool dump "$f" --records >"$dir/go.json" || echo "go: no spool for $sid" >&2
 }
 
+player=""
+startPlayer() {
+  local trace="$1" start="$2" log="$3"
+  ip netns exec stl-r python3 -I "$here/trace.py" play --trace "$trace" --start "$start" --queue-ms "$traceQueueMs" --log "$log" &
+  player=$!
+  pids+=("$player")
+  sleep 1
+}
+
+stopPlayer() {
+  kill "$player" 2>/dev/null || true
+  wait "$player" 2>/dev/null || true
+}
+
+runTraced() {
+  local dir="$1" client="$2" streams="$3" trace="$4" start="$5" iperfStreams="$6" offsets
+  startPlayer "$trace" "$start" "$dir/trace-$client.jsonl"
+  case "$client" in
+    browser) runBrowser "$dir" "$streams" ;;
+    go) runGo "$dir" "$streams" ;;
+  esac
+  stopPlayer
+  [ -f "$dir/$client.json" ] || return 0
+  offsets="$(python3 -I "$here/trace.py" align --dump "$dir/$client.json" --log "$dir/trace-$client.jsonl" --omit-s 3 --lead-s 1)"
+  set -- $offsets
+  local ulStart="$2"
+  startPlayer "$trace" "$1" "$dir/trace-iperf-dl-$client.jsonl"
+  c iperf3 -c 10.77.2.2 -P "$iperfStreams" -t 12 -O 3 -R -C bbr -J >"$dir/iperf-dl-$client.json" || true
+  stopPlayer
+  startPlayer "$trace" "$ulStart" "$dir/trace-iperf-ul-$client.jsonl"
+  c iperf3 -c 10.77.2.2 -P "$iperfStreams" -t 12 -O 3 -J >"$dir/iperf-ul-$client.json" || true
+  stopPlayer
+}
+
 python3 -I - "$out/scenarios.json" "${scenarios[@]}" <<'EOF'
 import json, sys
-rows = [dict(zip(['name', 'dlMbit', 'ulMbit', 'delayMs', 'lossPct', 'queueMs', 'streams'], s.split())) for s in sys.argv[2:]]
+keys = ['name', 'dlMbit', 'ulMbit', 'delayMs', 'lossPct', 'queueMs', 'streams', 'trace']
+rows = [dict(zip(keys, s.split())) for s in sys.argv[2:]]
 json.dump(rows, open(sys.argv[1], 'w'), indent=2)
 EOF
 
 for line in "${scenarios[@]}"; do
   set -- $line
-  name="$1" dl="$2" ul="$3" delay="$4" loss="$5" queueMs="$6" streams="$7"
+  name="$1" dl="$2" ul="$3" delay="$4" loss="$5" queueMs="$6" streams="$7" trace="${8:--}"
   if [ -n "$selected" ] && [[ " $selected " != *" $name "* ]]; then continue; fi
   shape r0 "$dl" "$delay" "$loss" "$queueMs"
   shape r1 "$ul" "$delay" "$loss" "$queueMs"
@@ -173,6 +221,10 @@ for line in "${scenarios[@]}"; do
     dir="$out/raw/$name/$rep"
     mkdir -p "$dir"
     echo "== $name rep $rep"
+    if [ "$trace" != - ]; then
+      for client in $clients; do runTraced "$dir" "$client" "$streams" "$trace" $(( (rep - 1) * traceStride )) "$iperfStreams"; done
+      continue
+    fi
     c iperf3 -c 10.77.2.2 -P "$iperfStreams" -t 12 -O 3 -R -C bbr -J >"$dir/iperf-dl.json" || true
     c iperf3 -c 10.77.2.2 -P "$iperfStreams" -t 12 -O 3 -J >"$dir/iperf-ul.json" || true
     for client in $clients; do

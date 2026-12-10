@@ -10,14 +10,14 @@ const province: ProvinceProps = {
   center: [105.8, 21.0],
   bbox: [105.2, 20.5, 106.0, 21.4],
   windows: {
-    '30': { nDevices: 4, nSessions: 9, dl: { p10: 50, p50: 120, p90: 200 }, ul: null, rtt: null },
+    '30': { nDevices: 1, nSessions: 2, dl: { p10: 120, p50: 120, p90: 120 }, ul: null, rtt: null },
     '90': { nDevices: 12, nSessions: 40, dl: { p10: 60, p50: 130, p90: 210 }, ul: null, rtt: { p10: 25, p50: 32, p90: 50 } },
   },
 };
 
 describe('provinceValue', () => {
-  it('hides provinces with fewer than five devices', () => {
-    expect(provinceValue(province, '30', 'dl')).toBeNull();
+  it('shows a province from its first device and hides missing metrics', () => {
+    expect(provinceValue(province, '30', 'dl')).toBe(120);
     expect(provinceValue(province, '90', 'dl')).toBe(130);
     expect(provinceValue(province, '90', 'ul')).toBeNull();
     expect(provinceValue(province, '730', 'rtt')).toBeNull();

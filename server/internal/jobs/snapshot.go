@@ -111,11 +111,7 @@ func q(a store.Aggregate) *quantiles {
 
 func statsFor(index map[aggKey]store.Aggregate, code string, window int) windowStats {
 	dl := index[aggKey{code, window, "dl_mbps"}]
-	ws := windowStats{NDevices: dl.NDevices, NSessions: dl.NSessions, Dl: q(dl), Ul: q(index[aggKey{code, window, "ul_mbps"}]), Rtt: q(index[aggKey{code, window, "rtt_idle_ms"}])}
-	if ws.NDevices < aggregate.MinDevices {
-		ws.Dl, ws.Ul, ws.Rtt = nil, nil, nil
-	}
-	return ws
+	return windowStats{NDevices: dl.NDevices, NSessions: dl.NSessions, Dl: q(dl), Ul: q(index[aggKey{code, window, "ul_mbps"}]), Rtt: q(index[aggKey{code, window, "rtt_idle_ms"}])}
 }
 
 func (w *SnapshotWriter) pointsGeoJSON(points []store.Point) map[string]any {

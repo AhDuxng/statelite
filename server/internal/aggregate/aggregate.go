@@ -12,7 +12,9 @@ import (
 )
 
 const (
-	MinDevices        = 5
+	// MinCompareDevices applies only to the comparison box (F08). The map and reports publish a median from the first
+	// device and show the device count beside it (owner decision 09/12/2026, docs/09-data-quality-stats.md §1).
+	MinCompareDevices = 5
 	BootstrapResample = 2000
 	CountryVN         = "VN"
 )
@@ -46,6 +48,12 @@ func countryMatches(r store.StatRow) bool {
 }
 
 func scopeCodes(r store.StatRow) []string {
+	if r.CountryCode == nil {
+		if r.NetLabel == "starlink_vn" && r.GeofeedCountry != nil && *r.GeofeedCountry == CountryVN {
+			return []string{CountryVN}
+		}
+		return nil
+	}
 	if !countryMatches(r) {
 		return nil
 	}
@@ -124,7 +132,7 @@ func summarize(code string, window int, m Metric, rows []store.StatRow, start, e
 		}
 	}
 	agg := store.Aggregate{Code: code, WindowDays: window, Metric: m.Name, NDevices: len(medians), NSessions: sessions, TopNodeID: topNode, PeriodStart: start, PeriodEnd: end}
-	if len(medians) < MinDevices {
+	if len(medians) == 0 {
 		return agg
 	}
 	xs := sortedValues(medians)
@@ -187,7 +195,7 @@ func Months(rows []store.StatRow, loc *time.Location) []store.MonthAggregate {
 				}
 			}
 			ma := store.MonthAggregate{Period: k[0], Code: k[1], Metric: name, NDevices: len(medians), NSessions: sessions}
-			if len(medians) >= MinDevices {
+			if len(medians) > 0 {
 				p50 := stats.QuantileR7(0.5, sortedValues(medians))
 				ma.P50 = &p50
 			}

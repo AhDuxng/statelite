@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/netip"
 	"os"
@@ -47,6 +48,7 @@ type cfg struct {
 	EstimateUlMbps    float64       `env:"ESTIMATE_UL_MBPS" envDefault:"80"`
 	NodeScheme        string        `env:"NODE_SCHEME" envDefault:"https"`
 	TokenTTL          time.Duration `env:"SESSION_TOKEN_TTL" envDefault:"120s"`
+	RefTargets        string        `env:"REF_TARGETS"`
 }
 
 func main() {
@@ -73,6 +75,27 @@ func parsePrefixes(list string) ([]netip.Prefix, error) {
 	return out, nil
 }
 
+// parseRefTargets reads "id=host:port,id=host:port". Each target is an outbound connection from every node, so
+// adding one needs the owner's approval (CLAUDE.md rule 5).
+func parseRefTargets(list string) ([]api.RefTarget, error) {
+	var out []api.RefTarget
+	for _, item := range strings.Split(list, ",") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		id, addr, ok := strings.Cut(item, "=")
+		if !ok || id == "" || len(id) > 64 {
+			return nil, fmt.Errorf("%q: want id=host:port", item)
+		}
+		if _, _, err := net.SplitHostPort(addr); err != nil {
+			return nil, fmt.Errorf("%q: %w", item, err)
+		}
+		out = append(out, api.RefTarget{ID: id, Addr: addr})
+	}
+	return out, nil
+}
+
 func run(logger *slog.Logger) error {
 	var c cfg
 	if err := env.Parse(&c); err != nil {
@@ -85,6 +108,10 @@ func run(logger *slog.Logger) error {
 	allowlist, err := parsePrefixes(c.TestAllowlist)
 	if err != nil {
 		return fmt.Errorf("TEST_ALLOWLIST: %w", err)
+	}
+	refTargets, err := parseRefTargets(c.RefTargets)
+	if err != nil {
+		return fmt.Errorf("REF_TARGETS: %w", err)
 	}
 	key, err := token.ParsePrivateKey(c.SigningKey)
 	if err != nil {
@@ -119,6 +146,7 @@ func run(logger *slog.Logger) error {
 		RateDevicePerHour: c.RateDevicePerHour, RateIPPerHour: c.RateIPPerHour, AllowHidePoint: c.AllowHidePoint,
 		FeatureInterpret: c.FeatureInterpret && thresholds != nil, EngineVersion: version,
 		EstimateDlMbps: c.EstimateDlMbps, EstimateUlMbps: c.EstimateUlMbps, NodeScheme: c.NodeScheme,
+		RefTargets: refTargets,
 	}, store.New(pool), token.NewSigner(key, c.TokenTTL), params, thresholds, riverClient, logger)
 	if err := srv.ReloadGeofeed(ctx); err != nil {
 		logger.Warn("initial geofeed load", "err", err)

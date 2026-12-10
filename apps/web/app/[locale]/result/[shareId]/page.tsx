@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { SessionResult } from '@statelite/api-client/types';
-import { pageContainer, primaryButton } from '@/components/ui/buttonStyles';
-import { Link } from '@/i18n/navigation';
+import { pageContainer } from '@/components/ui/buttonStyles';
+import { AgainLink } from '@/features/result/AgainLink';
 import { CompareFeature } from '@/features/result/CompareFeature';
 import { InfoList } from '@/features/result/components/InfoList';
 import { NoticeList } from '@/features/result/components/NoticeList';
@@ -45,6 +45,7 @@ function locSourceLabel(value: string | null | undefined, t: (key: string) => st
   if (value === 'gps') return t('locSourceGps');
   if (value === 'network') return t('locSourceNetwork');
   if (value === 'pin') return t('locSourcePin');
+  if (value === 'province') return t('locSourceProvince');
   return null;
 }
 
@@ -112,9 +113,7 @@ async function ResultBody({ result, locale }: { result: SessionResult; locale: s
             {owner ? <CsvLink sessionId={owner} /> : null}
             {owner ? <CompareFeature sessionId={owner} provinceName={province} variant="button" /> : null}
             <ShareFeature shareId={result.shareId} />
-            <Link href="/" className={primaryButton}>
-              {t('again')}
-            </Link>
+            <AgainLink />
           </>
         }
       />

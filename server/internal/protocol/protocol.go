@@ -5,7 +5,7 @@ import "time"
 const (
 	Version     = 1
 	SpoolFormat = 1
-	CalcVersion = 1
+	CalcVersion = 3
 )
 
 type Params struct {
@@ -25,6 +25,8 @@ type Params struct {
 	ConnectTimeoutMs int `json:"connectTimeoutMs" yaml:"connectTimeoutMs"`
 	BrowseRuns       int `json:"browseRuns" yaml:"browseRuns"`
 	StreamDurationMs int `json:"streamDurationMs" yaml:"streamDurationMs"`
+	UDPIntervalMs    int `json:"udpIntervalMs" yaml:"udpIntervalMs"`
+	UDPTimeoutMs     int `json:"udpTimeoutMs" yaml:"udpTimeoutMs"`
 }
 
 func DefaultParams() Params {
@@ -34,6 +36,7 @@ func DefaultParams() Params {
 		GapMs: 1000, SteadySkipMs: 3000, SampleIntervalMs: 100,
 		MsgSizeInitial: 8192, MsgSizeMax: 1048576, UlBufferedMax: 4194304,
 		ConnectTimeoutMs: 10000, BrowseRuns: 3, StreamDurationMs: 15000,
+		UDPIntervalMs: 5, UDPTimeoutMs: 3000,
 	}
 }
 
@@ -75,6 +78,15 @@ func PhasesForMode(mode string) []string {
 		return []string{PhaseStream}
 	}
 	return nil
+}
+
+func HasLoadOrIdle(mode string) bool {
+	for _, phase := range PhasesForMode(mode) {
+		if phase == PhaseIdle || phase == PhaseDownload || phase == PhaseUpload {
+			return true
+		}
+	}
+	return false
 }
 
 func ValidMode(mode string) bool { return PhasesForMode(mode) != nil }

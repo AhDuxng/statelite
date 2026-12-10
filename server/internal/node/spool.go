@@ -89,6 +89,18 @@ func (sp *Spool) Count(state string) int {
 	return len(files)
 }
 
+func (sp *Spool) OldestAge(state string, now time.Time) (time.Duration, bool) {
+	files, err := sp.list(state)
+	if err != nil || len(files) == 0 {
+		return 0, false
+	}
+	info, err := os.Stat(files[0])
+	if err != nil {
+		return 0, false
+	}
+	return now.Sub(info.ModTime()), true
+}
+
 func (sp *Spool) list(state string) ([]string, error) {
 	entries, err := os.ReadDir(filepath.Join(sp.root, state))
 	if err != nil {

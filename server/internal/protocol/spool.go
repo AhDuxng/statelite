@@ -64,6 +64,27 @@ type ProbeRecord struct {
 	TRecv *int64 `json:"tRecv"`
 }
 
+type UDPProbeRecord struct {
+	Type     string `json:"type"`
+	Seq      int    `json:"seq"`
+	Phase    string `json:"phase"`
+	TSent    int64  `json:"tSent"`
+	TRecv    *int64 `json:"tRecv"`
+	Buffered uint64 `json:"buffered"`
+}
+
+type UDPStatusRecord struct {
+	Type   string `json:"type"`
+	Status string `json:"status"`
+	T      int64  `json:"t"`
+}
+
+type UDPReportRecord struct {
+	Type     string `json:"type"`
+	T        int64  `json:"t"`
+	Received string `json:"received"`
+}
+
 type PhaseRecord struct {
 	Type   string `json:"type"`
 	Name   string `json:"name"`
@@ -105,6 +126,9 @@ type Spool struct {
 	Conns        []ConnRecord
 	TCP          []TCPRecord
 	Probes       []ProbeRecord
+	UDPProbes    []UDPProbeRecord
+	UDPStatus    *UDPStatusRecord
+	UDPReport    *UDPReportRecord
 	Phases       []PhaseRecord
 	HTTP         []HTTPRecord
 	Client       []ClientRecord
@@ -179,6 +203,14 @@ func (s *Spool) add(kind string, raw []byte) error {
 		return appendRecord(raw, &s.TCP)
 	case "probe":
 		return appendRecord(raw, &s.Probes)
+	case "udp":
+		return appendRecord(raw, &s.UDPProbes)
+	case "udp_status":
+		s.UDPStatus = &UDPStatusRecord{}
+		return json.Unmarshal(raw, s.UDPStatus)
+	case "udp_report":
+		s.UDPReport = &UDPReportRecord{}
+		return json.Unmarshal(raw, s.UDPReport)
 	case "phase":
 		return appendRecord(raw, &s.Phases)
 	case "http":

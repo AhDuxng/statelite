@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"sort"
 	"strings"
@@ -313,22 +314,76 @@ func (s *Server) handleIngest(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusCreated)
 }
 
+type heartbeatRef struct {
+	Target      string    `json:"target"`
+	At          time.Time `json:"at"`
+	Sent        int       `json:"sent"`
+	Received    int       `json:"received"`
+	RttMinMs    *float64  `json:"rttMinMs"`
+	RttMedianMs *float64  `json:"rttMedianMs"`
+}
+
+type RefTarget struct {
+	ID   string `json:"id"`
+	Addr string `json:"addr"`
+}
+
+const maxHeartbeatRefs = 32
+
 func (s *Server) handleHeartbeat(w http.ResponseWriter, r *http.Request) {
 	nodeID := r.PathValue("nid")
 	if !s.authorizeNode(w, r, nodeID) {
 		return
 	}
-	var hb map[string]any
-	if err := decodeJSON(w, r, &hb); err != nil {
+	var raw json.RawMessage
+	var hb struct {
+		Refs []heartbeatRef `json:"refs"`
+	}
+	if err := decodeJSON(w, r, &raw); err != nil || json.Unmarshal(raw, &hb) != nil || len(hb.Refs) > maxHeartbeatRefs {
 		s.writeError(w, r, http.StatusBadRequest, "invalid_request", "invalid json")
 		return
 	}
-	payload, _ := json.Marshal(hb)
+	var stored map[string]any
+	_ = json.Unmarshal(raw, &stored)
+	delete(stored, "refs")
+	payload, _ := json.Marshal(stored)
+	samples := make([]store.RefSample, 0, len(hb.Refs))
+	for _, ref := range hb.Refs {
+		if ref.Target == "" || len(ref.Target) > 64 || ref.Sent < 1 || ref.Sent > 100 || ref.Received < 0 || ref.Received > ref.Sent {
+			continue
+		}
+		samples = append(samples, store.RefSample{NodeID: nodeID, Target: ref.Target, At: ref.At, Sent: ref.Sent, Received: ref.Received, RttMinMs: ref.RttMinMs, RttMedianMs: ref.RttMedianMs})
+	}
 	ctx, cancel := dbCtx(r)
 	defer cancel()
 	if err := s.store.RecordHeartbeat(ctx, nodeID, payload); err != nil {
 		s.internalError(w, r, err)
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	if err := s.store.InsertRefSamples(ctx, samples); err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	nodes, err := s.store.ListNodes(ctx)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"refTargets": refTargets(nodeID, nodes, s.cfg.RefTargets)})
+}
+
+// refTargets lists every other enabled node, then the fixed targets from REF_TARGETS (docs/11-deployment.md §7).
+func refTargets(self string, nodes []store.Node, fixed []RefTarget) []RefTarget {
+	out := []RefTarget{}
+	for _, n := range nodes {
+		if n.ID == self || !n.Enabled {
+			continue
+		}
+		addr := n.PublicHost
+		if _, _, err := net.SplitHostPort(addr); err != nil {
+			addr = net.JoinHostPort(addr, "443")
+		}
+		out = append(out, RefTarget{ID: n.ID, Addr: addr})
+	}
+	return append(out, fixed...)
 }

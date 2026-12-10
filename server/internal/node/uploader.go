@@ -157,21 +157,41 @@ func (u *Uploader) upload(ctx context.Context, path, sid string) (uploadOutcome,
 }
 
 type heartbeat struct {
-	Version        string   `json:"version"`
-	ActiveSessions int      `json:"activeSessions"`
-	SpoolPending   int      `json:"spoolPending"`
-	SpoolFailed    int      `json:"spoolFailed"`
-	CcAlgo         string   `json:"ccAlgo"`
-	ClockOffsetMs  *float64 `json:"clockOffsetMs"`
+	Version             string      `json:"version"`
+	ActiveSessions      int         `json:"activeSessions"`
+	SpoolPending        int         `json:"spoolPending"`
+	SpoolFailed         int         `json:"spoolFailed"`
+	SpoolOldestPendingS *float64    `json:"spoolOldestPendingS"`
+	CcAlgo              string      `json:"ccAlgo"`
+	ClockOffsetMs       *float64    `json:"clockOffsetMs"`
+	Refs                []RefResult `json:"refs,omitempty"`
 }
 
-func (u *Uploader) RunHeartbeat(ctx context.Context, version, ccAlgo string, active func() int) {
+type heartbeatReply struct {
+	RefTargets []RefTarget `json:"refTargets"`
+}
+
+// RunHeartbeat reports every 30 s. Reference probes to the targets of the last reply run only while no session is
+// active, so they never compete with a measurement and a busy uplink never shows up as a slow reference path.
+func (u *Uploader) RunHeartbeat(ctx context.Context, version, ccAlgo string, active func() int, probe RefProbeConfig) {
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
+	var targets []RefTarget
 	for {
-		hb := heartbeat{Version: version, ActiveSessions: active(), SpoolPending: u.spool.Count(dirPending), SpoolFailed: u.spool.Count(dirFailed), CcAlgo: ccAlgo}
-		if err := u.sendHeartbeat(ctx, hb); err != nil {
+		hb := heartbeat{Version: version, SpoolPending: u.spool.Count(dirPending), SpoolFailed: u.spool.Count(dirFailed), CcAlgo: ccAlgo}
+		if len(targets) > 0 && active() == 0 {
+			hb.Refs = ProbeRefs(ctx, targets, probe, tcpDial)
+		}
+		hb.ActiveSessions = active()
+		if age, ok := u.spool.OldestAge(dirPending, time.Now()); ok {
+			seconds := age.Seconds()
+			hb.SpoolOldestPendingS = &seconds
+		}
+		reply, err := u.sendHeartbeat(ctx, hb)
+		if err != nil {
 			u.logger.Warn("heartbeat failed", "err", err)
+		} else {
+			targets = reply.RefTargets
 		}
 		select {
 		case <-ctx.Done():
@@ -181,26 +201,32 @@ func (u *Uploader) RunHeartbeat(ctx context.Context, version, ccAlgo string, act
 	}
 }
 
-func (u *Uploader) sendHeartbeat(ctx context.Context, hb heartbeat) error {
+func (u *Uploader) sendHeartbeat(ctx context.Context, hb heartbeat) (heartbeatReply, error) {
+	var reply heartbeatReply
 	body, err := json.Marshal(hb)
 	if err != nil {
-		return err
+		return reply, err
 	}
 	reqCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, u.cfg.CentralURL+"/internal/v1/nodes/"+u.cfg.NodeID+"/heartbeat", bytes.NewReader(body))
 	if err != nil {
-		return err
+		return reply, err
 	}
 	req.Header.Set("Authorization", "Bearer "+u.cfg.APIKey)
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := u.client.Do(req)
 	if err != nil {
-		return err
+		return reply, err
 	}
-	resp.Body.Close()
+	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		return fmt.Errorf("status %d", resp.StatusCode)
+		return reply, fmt.Errorf("status %d", resp.StatusCode)
 	}
-	return nil
+	if resp.StatusCode == http.StatusOK {
+		if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&reply); err != nil {
+			return reply, fmt.Errorf("heartbeat reply: %w", err)
+		}
+	}
+	return reply, nil
 }

@@ -96,7 +96,9 @@ func TestComputeHandVectors(t *testing.T) {
 	eq(t, "rttIdleMin", r.RttIdleMin, 40)
 	eq(t, "rttIdleP50", r.RttIdleP50, 41.5)
 	eq(t, "rttIdleP95", r.RttIdleP95, 44.55)
-	eq(t, "pdv", r.PdvMs, 4.991)
+	if r.PdvMs != nil || r.LossIdlePct != nil || r.LossDownPct != nil {
+		t.Errorf("udp metrics without udp probes: pdv %v loss %v", r.PdvMs, r.LossIdlePct)
+	}
 	eq(t, "jitter", r.JitterMs, 0.3671875)
 	eq(t, "rttDlP50", r.RttDlP50, 70)
 	eq(t, "rttDlP95", r.RttDlP95, 79)
@@ -134,6 +136,30 @@ func TestComputeFlags(t *testing.T) {
 	single := Compute(syntheticSpool(protocol.ModeDownload))
 	if !slices.Contains(single.Flags, "single_phase") || single.IsFullTest {
 		t.Errorf("single phase flags %v", single.Flags)
+	}
+}
+
+func TestTunnelSuspectFromMss(t *testing.T) {
+	cases := []struct {
+		mss  []uint32
+		want bool
+	}{
+		{[]uint32{1448, 1448, 1448}, false},
+		{[]uint32{1428, 1428, 1428}, false},
+		{[]uint32{1460, 1440, 1460}, false},
+		{[]uint32{1368, 1368, 1368}, true},
+		{[]uint32{1228, 1448, 1228}, true},
+		{[]uint32{1448, 1368, 1448}, false},
+		{[]uint32{0, 0, 0}, false},
+	}
+	for _, c := range cases {
+		sp := syntheticSpool(protocol.ModeFull)
+		for i := range sp.Conns {
+			sp.Conns[i].Mss = c.mss[i]
+		}
+		if got := slices.Contains(Compute(sp).Flags, "tunnel_suspect"); got != c.want {
+			t.Errorf("mss %v: tunnel_suspect %v, want %v", c.mss, got, c.want)
+		}
 	}
 }
 

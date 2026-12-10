@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface GeoFix {
   lat: number;
@@ -10,39 +10,63 @@ export interface GeoFix {
 
 export type GeoStatus = 'idle' | 'pending' | 'ok' | 'denied' | 'error';
 
-export const maxAccuracyM = 200;
-
 export function useGeolocation() {
   const [status, setStatus] = useState<GeoStatus>('idle');
   const [fix, setFix] = useState<GeoFix | null>(null);
-  const pending = useRef<Promise<GeoFix | null> | null>(null);
+  const bestRef = useRef<GeoFix | null>(null);
+  const watchRef = useRef<number | null>(null);
 
-  const request = useCallback((): Promise<GeoFix | null> => {
-    if (pending.current) return pending.current;
+  const stop = useCallback((): GeoFix | null => {
+    if (watchRef.current !== null) navigator.geolocation.clearWatch(watchRef.current);
+    watchRef.current = null;
+    return bestRef.current;
+  }, []);
+
+  const start = useCallback((): Promise<GeoStatus> => {
+    stop();
+    bestRef.current = null;
+    setFix(null);
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       setStatus('error');
-      return Promise.resolve(null);
+      return Promise.resolve('error');
     }
     setStatus('pending');
-    pending.current = new Promise<GeoFix | null>((resolve) => {
-      navigator.geolocation.getCurrentPosition(
+    return new Promise<GeoStatus>((resolve) => {
+      let settled = false;
+      const settle = (next: GeoStatus) => {
+        setStatus(next);
+        if (settled) return;
+        settled = true;
+        resolve(next);
+      };
+      watchRef.current = navigator.geolocation.watchPosition(
         (position) => {
           const next = { lat: position.coords.latitude, lon: position.coords.longitude, accuracyM: position.coords.accuracy };
-          setFix(next);
-          setStatus('ok');
-          pending.current = null;
-          resolve(next);
+          if (!bestRef.current || next.accuracyM < bestRef.current.accuracyM) {
+            bestRef.current = next;
+            setFix(next);
+          }
+          settle('ok');
         },
         (error) => {
-          setStatus(error.code === error.PERMISSION_DENIED ? 'denied' : 'error');
-          pending.current = null;
-          resolve(null);
+          if (error.code === error.PERMISSION_DENIED) {
+            stop();
+            settle('denied');
+          } else if (!bestRef.current) {
+            settle('error');
+          }
         },
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
       );
     });
-    return pending.current;
-  }, []);
+  }, [stop]);
 
-  return { status, fix, request };
+  useEffect(
+    () => () => {
+      stop();
+    },
+    [stop],
+  );
+
+  return { status, fix, start, stop };
 }

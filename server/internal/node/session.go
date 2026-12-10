@@ -118,6 +118,8 @@ type dataConn struct {
 	appBytes atomic.Int64
 	mss      atomic.Uint32
 	closed   atomic.Bool
+	// lastCount is the role's kernel counter at the latest sample (bytes acked for dl, received for ul).
+	lastCount atomic.Uint64
 }
 
 type phaseState struct {
@@ -162,12 +164,19 @@ type Session struct {
 	httpRecords  []protocol.HTTPRecord
 	client       []protocol.ClientRecord
 	clientEvents []protocol.ClientEventRecord
+	udpProbes    []protocol.UDPProbeRecord
+	udpLastSent  int64
+	udpStatus    *protocol.UDPStatusRecord
+	udpReport    *protocol.UDPReportRecord
 	pending      *phaseState
 	nextConnID   int
 
 	currentPhase atomic.Pointer[string]
 	lastRttUs    atomic.Int64
 	metricsCh    chan string
+	udpOffers    chan string
+	udpReports   chan string
+	udp          *udpChannel
 }
 
 func newSession(parent context.Context, claims *token.Claims, ctrl *websocket.Conn, ccAlgo string) *Session {
@@ -175,6 +184,10 @@ func newSession(parent context.Context, claims *token.Claims, ctrl *websocket.Co
 	prm := claims.Prm
 	loadSamples := (prm.DlDurationMs+prm.UlDurationMs+2*prm.ConnectTimeoutMs)/max(prm.SampleIntervalMs, 1) + 16
 	probeCap := prm.IdleProbeCount + (prm.DlDurationMs+prm.UlDurationMs)/max(prm.ProbeIntervalMs, 1) + 16
+	udpCap := 0
+	if prm.UDPIntervalMs > 0 {
+		udpCap = (prm.IdleProbeCount*prm.ProbeIntervalMs+prm.DlDurationMs+prm.UlDurationMs)/prm.UDPIntervalMs + 64
+	}
 	s := &Session{
 		sid:        claims.Sid,
 		claims:     claims,
@@ -188,6 +201,9 @@ func newSession(parent context.Context, claims *token.Claims, ctrl *websocket.Co
 		probes:     make([]protocol.ProbeRecord, 0, probeCap),
 		probeIndex: make(map[int]int, probeCap),
 		metricsCh:  make(chan string, 8),
+		udpProbes:  make([]protocol.UDPProbeRecord, 0, udpCap),
+		udpOffers:  make(chan string, 1),
+		udpReports: make(chan string, 1),
 		nextConnID: 1,
 	}
 	s.t0Wall = time.Now().UTC()

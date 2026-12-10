@@ -33,6 +33,7 @@ type cfg struct {
 	CitiesFile       string        `env:"CITIES_FILE"`
 	HealthListen     string        `env:"HEALTH_LISTEN" envDefault:":8081"`
 	Concurrency      int           `env:"WORKER_CONCURRENCY" envDefault:"2"`
+	AlertWebhookURL  string        `env:"ALERT_WEBHOOK_URL"`
 }
 
 func main() {
@@ -85,6 +86,7 @@ func run(logger *slog.Logger) error {
 		Store: st, Logger: logger, Location: loc,
 		Snapshots: &jobs.SnapshotWriter{Store: st, Dir: c.PublicDataDir, PointDateOnly: c.PointTime == "date", EngineVersion: version, Cities: cities},
 		Geofeed:   jobs.GeofeedConfig{FeedURL: c.GeofeedURL, PopsURL: c.GeofeedPopsURL, Client: &http.Client{Timeout: 60 * time.Second}},
+		Alerts:    jobs.AlertConfig{WebhookURL: c.AlertWebhookURL, Client: &http.Client{Timeout: 10 * time.Second}},
 	})
 	client, err := river.NewClient[pgx.Tx](riverpgxv5.New(pool), &river.Config{
 		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: c.Concurrency}},

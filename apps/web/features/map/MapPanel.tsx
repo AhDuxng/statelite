@@ -18,7 +18,7 @@ import { Segmented } from '@/components/ui/Segmented';
 import { useMapData } from './hooks/useMapData';
 import { useMapView, type MapLayerMode } from './hooks/useMapView';
 import { vietnamBounds } from './lib/baseStyle';
-import { filterPoints, flattenProvinces, minDevices, provinceValue, windowKeys } from './lib/mapData';
+import { filterPoints, flattenProvinces, provinceValue, windowKeys } from './lib/mapData';
 
 type Bbox = [number, number, number, number];
 
@@ -111,7 +111,7 @@ export function MapPanel({ title, initialCountry, initialProvinceCode, initialFo
     const stats = province.windows[windowKey];
     summaryTitle = name(province);
     summaryDevices = stats?.nDevices ?? 0;
-    quantiles = stats && stats.nDevices >= minDevices ? stats[metric] ?? null : null;
+    quantiles = stats?.[metric] ?? null;
   }
   const scaleMax = Math.max(1, quantiles?.p90 ?? 1) * 1.15;
   const position = (value: number) => (value / scaleMax) * 100;

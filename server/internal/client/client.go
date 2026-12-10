@@ -24,16 +24,18 @@ type Options struct {
 	Token    string
 	Origin   string
 	Insecure bool
+	UDP      bool
 	OnLive   func(protocol.Live)
 }
 
 type Summary struct {
-	Phases     []string
-	EndReason  string
-	DlBytes    int64
-	UlBytes    int64
-	ProbesSeen int
-	LastLive   map[string]protocol.Live
+	Phases      []string
+	EndReason   string
+	DlBytes     int64
+	UlBytes     int64
+	ProbesSeen  int
+	UDPReceived int
+	LastLive    map[string]protocol.Live
 }
 
 type runner struct {
@@ -47,6 +49,7 @@ type runner struct {
 	streams []*websocket.Conn
 	mu      sync.Mutex
 	upload  context.CancelFunc
+	udp     *udpEcho
 }
 
 func Run(ctx context.Context, opts Options) (*Summary, error) {
@@ -63,6 +66,7 @@ func Run(ctx context.Context, opts Options) (*Summary, error) {
 	ctrl.SetReadLimit(1 << 20)
 	r.ctrl = ctrl
 	defer ctrl.CloseNow()
+	defer r.closeUDP()
 	if err := r.loop(ctx); err != nil {
 		return &r.summary, err
 	}
@@ -109,6 +113,21 @@ func (r *runner) handle(ctx context.Context, kind string, data []byte) error {
 			return err
 		}
 		r.prm = h.Prm
+		return r.startUDP(ctx)
+	case "udp_answer":
+		var a protocol.UDPAnswer
+		if err := json.Unmarshal(data, &a); err != nil {
+			return err
+		}
+		if r.udp != nil {
+			return r.udp.accept(a.Sdp)
+		}
+	case "udp_report_request":
+		if r.udp != nil {
+			received, n := r.udp.report()
+			r.summary.UDPReceived = n
+			return r.write(ctx, protocol.UDPReport{Type: "udp_report", Received: received})
+		}
 	case "probe":
 		var p protocol.Probe
 		if err := json.Unmarshal(data, &p); err != nil {

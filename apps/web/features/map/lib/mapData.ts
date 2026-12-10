@@ -1,13 +1,10 @@
 import type { PointCollection, ProvinceCollection, ProvinceProps, WindowKey } from '@/lib/snapshot';
 import type { MapMetric } from '@/lib/mapScale';
 
-export const minDevices = 5;
 export const windowKeys: WindowKey[] = ['30', '90', '730'];
 
 export function provinceValue(props: ProvinceProps, windowKey: WindowKey, metric: MapMetric): number | null {
-  const stats = props.windows[windowKey];
-  if (!stats || stats.nDevices < minDevices) return null;
-  return stats[metric]?.p50 ?? null;
+  return props.windows[windowKey]?.[metric]?.p50 ?? null;
 }
 
 export function flattenProvinces(collection: ProvinceCollection, windowKey: WindowKey, metric: MapMetric) {

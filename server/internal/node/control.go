@@ -85,6 +85,10 @@ func (s *Server) runSession(sess *Session) string {
 		Type: "hello", Sid: sess.sid, Protocol: protocol.Version, Node: s.cfg.NodeID,
 		T0Wall: sess.t0Wall.Format(time.RFC3339Nano), Mode: sess.claims.Mode, Prm: sess.prm,
 	})
+	if s.udp != nil && sess.prm.UDPIntervalMs > 0 && protocol.HasLoadOrIdle(sess.claims.Mode) {
+		sess.setupUDP(s.udp)
+	}
+	defer sess.finishUDP()
 	for i, phase := range protocol.PhasesForMode(sess.claims.Mode) {
 		if i > 0 && phase == protocol.PhaseUpload && sess.claims.Mode != protocol.ModeUpload {
 			if !sess.sleep(protocol.Ms(sess.prm.GapMs)) {
@@ -130,10 +134,12 @@ func (sess *Session) runIdle() {
 	sess.setPhase(protocol.PhaseIdle)
 	duration := sess.prm.IdleProbeCount * sess.prm.ProbeIntervalMs
 	sess.send(protocol.PhaseStart{Type: "phase_start", Phase: protocol.PhaseIdle, T: tStart, DurationMs: duration})
+	stopUDP := sess.startUDP(protocol.PhaseIdle)
 	reason := "duration"
 	if !sess.probeLoop(protocol.PhaseIdle, sess.prm.IdleProbeCount, nil) {
 		reason = "aborted"
 	}
+	stopUDP()
 	sess.endPhase(protocol.PhaseIdle, tStart, reason)
 }
 
@@ -161,12 +167,14 @@ func (sess *Session) runLoad(phase, dir string, streams, durationMs int) {
 		sess.probeLoop(phase, 0, probeStop)
 		close(probeDone)
 	}()
+	stopUDP := sess.startUDP(phase)
 	reason := "duration"
 	if !sess.sleep(protocol.Ms(durationMs)) {
 		reason = "aborted"
 	}
 	sess.sampleAll()
 	tEnd := sess.now()
+	stopUDP()
 	close(probeStop)
 	<-probeDone
 	close(ps.done)
@@ -289,6 +297,22 @@ func (sess *Session) readControl() {
 			var ack protocol.ProbeAck
 			if json.Unmarshal(data, &ack) == nil {
 				sess.ackProbe(ack.Seq)
+			}
+		case "udp_offer", "udp_skip":
+			var offer protocol.UDPOffer
+			if json.Unmarshal(data, &offer) == nil {
+				select {
+				case sess.udpOffers <- offer.Sdp:
+				default:
+				}
+			}
+		case "udp_report":
+			var report protocol.UDPReport
+			if json.Unmarshal(data, &report) == nil {
+				select {
+				case sess.udpReports <- report.Received:
+				default:
+				}
 			}
 		case "client_metrics":
 			sess.handleClientMetrics(data)

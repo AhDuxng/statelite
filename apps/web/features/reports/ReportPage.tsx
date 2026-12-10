@@ -7,8 +7,6 @@ import { ReportTrend } from './ReportTrend';
 
 export type ReportSort = 'dl' | 'ul' | 'rtt';
 
-const minDevices = 5;
-
 export function parseSort(value: string | string[] | undefined): ReportSort {
   return value === 'ul' || value === 'rtt' ? value : 'dl';
 }
@@ -16,7 +14,7 @@ export function parseSort(value: string | string[] | undefined): ReportSort {
 function sortRows(rows: ReportRow[], sort: ReportSort): ReportRow[] {
   const key = sort === 'dl' ? 'dlMbps' : sort === 'ul' ? 'ulMbps' : 'rttMs';
   return rows
-    .filter((row) => row.nDevices >= minDevices && typeof row[key] === 'number')
+    .filter((row) => typeof row[key] === 'number')
     .sort((a, b) => (sort === 'rtt' ? (a[key] ?? 0) - (b[key] ?? 0) : (b[key] ?? 0) - (a[key] ?? 0)));
 }
 

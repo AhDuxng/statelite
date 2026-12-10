@@ -28,6 +28,8 @@ type Config struct {
 	CheckClientIP bool
 	MediaDir      string
 	MsgSizeMax    int
+	UDPListen     string
+	UDPPublicIPs  []string
 }
 
 type Server struct {
@@ -40,6 +42,7 @@ type Server struct {
 	appHost  string
 	httpSrv  *http.Server
 	payload  *Payload
+	udp      *UDPProbe
 }
 
 func NewServer(cfg Config, verifier *token.Verifier, spool *Spool, uploader *Uploader, logger *slog.Logger) (*Server, error) {
@@ -60,6 +63,12 @@ func NewServer(cfg Config, verifier *token.Verifier, spool *Spool, uploader *Upl
 		uploader: uploader,
 		logger:   logger,
 		appHost:  origin.Host,
+	}
+	if cfg.UDPListen != "" {
+		s.udp, err = NewUDPProbe(cfg.UDPListen, cfg.UDPPublicIPs)
+		if err != nil {
+			return nil, err
+		}
 	}
 	return s, nil
 }
@@ -144,6 +153,9 @@ func (s *Server) Serve(ctx context.Context, rawListener net.Listener, tlsConfig 
 func (s *Server) Shutdown(ctx context.Context) error {
 	s.registry.Drain()
 	s.registry.WaitIdle(ctx)
+	if s.udp != nil {
+		s.udp.Close()
+	}
 	if s.httpSrv == nil {
 		return nil
 	}

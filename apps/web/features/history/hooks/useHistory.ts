@@ -3,6 +3,7 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { HistoryPage } from '@statelite/api-client/types';
 import { apiClient, fetchJson } from '@/lib/apiClient';
+import { forgetLastResult } from '@/lib/lastResult';
 
 export type HistoryPeriod = '7d' | '30d' | 'all';
 
@@ -23,6 +24,9 @@ export function useDeleteAll() {
       const { response } = await apiClient.DELETE('/v1/me');
       if (!response.ok) throw new Error(String(response.status));
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['history'] }),
+    onSuccess: () => {
+      forgetLastResult();
+      return queryClient.invalidateQueries({ queryKey: ['history'] });
+    },
   });
 }

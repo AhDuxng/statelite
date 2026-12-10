@@ -49,6 +49,11 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+        "422":
+          description: "`pin_country_mismatch`: a hand-placed pin lies inside a country other than the session's geofeed country. Nothing is stored."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /v1/sessions/{id}:
     get:
       operationId: getSession
@@ -248,7 +253,12 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/Heartbeat" }
       responses:
-        "204": { description: Stored }
+        "200":
+          description: Stored; reference targets for the node's next probes
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HeartbeatReply" }
+        "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
@@ -272,7 +282,7 @@ components:
           properties:
             code:
               type: string
-              enum: [invalid_request, device_required, node_unauthorized, forbidden, not_starlink, not_found, raw_conflict, invalid_spool, rate_limited, node_busy, maintenance, internal]
+              enum: [invalid_request, device_required, node_unauthorized, forbidden, not_starlink, not_found, pin_country_mismatch, raw_conflict, invalid_spool, rate_limited, node_busy, maintenance, internal]
             message: { type: string }
             requestId: { type: string }
     Node:
@@ -332,7 +342,11 @@ components:
         lat: { type: [number, "null"] }
         lon: { type: [number, "null"] }
         accuracyM: { type: [number, "null"] }
-        locSource: { type: [string, "null"], enum: [gps, network, pin, null] }
+        locSource:
+          type: [string, "null"]
+          enum: [gps, network, pin, province, null]
+          description: "`province` sends `provinceCode` and no coordinates: the session joins that province's statistics but never shows as a map point."
+        provinceCode: { type: [string, "null"], examples: ["01"] }
         connectionType: { type: [string, "null"], enum: [wifi, ethernet, cellular, unknown, null] }
         purchaseChannel: { type: [string, "null"], enum: [starlink, viettel, fpt, skip, null] }
     SessionPending:
@@ -368,8 +382,13 @@ components:
         bufferDelayPctDl: { type: [number, "null"] }
         bufferDelayPctUl: { type: [number, "null"] }
         jitterMs: { type: [number, "null"] }
-        pdvMs: { type: [number, "null"] }
-        probeLossPct: { type: [number, "null"] }
+        pdvMs: { type: [number, "null"], description: "RFC 5481 PDV (99.9th percentile minus minimum) of UDP probe RTT in the idle phase; null under 1001 samples" }
+        probeLossPct: { type: [number, "null"], description: "Share of TCP control probes without a reply within probeTimeoutMs, all phases; diagnostic only, not packet loss" }
+        lossIdlePct: { type: [number, "null"], description: "RFC 6673 round-trip loss of UDP probes in the idle phase (Tmax = udpTimeoutMs)" }
+        lossDlPct: { type: [number, "null"], description: "Same during the download phase" }
+        lossUlPct: { type: [number, "null"], description: "Same during the upload phase" }
+        lossDownPct: { type: [number, "null"], description: "RFC 7680 one-way loss node to browser, all UDP probes" }
+        lossUpPct: { type: [number, "null"], description: "RFC 7680 one-way loss browser to node, probes the browser received" }
         tcpEfficiencyPctDl: { type: [number, "null"] }
         dlStreamsUsed: { type: [integer, "null"] }
         ulStreamsUsed: { type: [integer, "null"] }
@@ -576,3 +595,31 @@ components:
         spoolFailed: { type: integer }
         ccAlgo: { type: string }
         clockOffsetMs: { type: [number, "null"] }
+        spoolOldestPendingS: { type: [number, "null"], description: Age of the oldest file in spool/pending }
+        refs:
+          type: array
+          maxItems: 32
+          description: Reference probes since the last heartbeat (docs/11-deployment.md §7); absent while sessions run
+          items: { $ref: "#/components/schemas/RefResult" }
+    RefResult:
+      type: object
+      required: [target, at, sent, received]
+      properties:
+        target: { type: string, maxLength: 64 }
+        at: { type: string, format: date-time }
+        sent: { type: integer, minimum: 1 }
+        received: { type: integer, minimum: 0 }
+        rttMinMs: { type: [number, "null"], description: TCP handshake time, RFC 2681 with Type-P = TCP SYN }
+        rttMedianMs: { type: [number, "null"] }
+    HeartbeatReply:
+      type: object
+      required: [refTargets]
+      properties:
+        refTargets:
+          type: array
+          items:
+            type: object
+            required: [id, addr]
+            properties:
+              id: { type: string }
+              addr: { type: string, description: host:port }

@@ -164,7 +164,7 @@ var historyColumns = []string{
 	"connectionType", "purchaseChannel", "province", "latitude", "longitude", "accuracyM", "locSource",
 	"downloadMbitS", "downloadP10MbitS", "downloadP90MbitS", "uploadMbitS", "uploadP10MbitS", "uploadP90MbitS",
 	"rttIdleMinMs", "rttIdleMedianMs", "rttIdleP95Ms", "rttLoadedDlMedianMs", "rttLoadedDlP95Ms", "rttLoadedUlMedianMs", "rttLoadedUlP95Ms",
-	"jitterMs", "pdvMs", "probeLossPct", "bufferDelayDlPct", "bufferDelayUlPct", "tcpEfficiencyDlPct",
+	"jitterMs", "pdvMs", "lossIdlePct", "lossDownloadPct", "lossUploadPct", "lossDownstreamPct", "lossUpstreamPct", "bufferDelayDlPct", "bufferDelayUlPct", "tcpEfficiencyDlPct",
 	"browseMedianMs", "videoStartupMs", "videoStallCount", "videoStallMs", "videoMaxLevel",
 	"qualityFlags", "calcVersion", "ccAlgo",
 }
@@ -177,7 +177,8 @@ func (s *Server) historyRow(v store.SessionView) []string {
 		str(v.ConnectionType), str(v.PurchaseChannel), str(v.ProvinceNameVi), num(v.Lat), num(v.Lon), num(v.LocAccuracyM), str(v.LocSource),
 		num(r.DlMbpsSteady), num(r.DlMbpsP10), num(r.DlMbpsP90), num(r.UlMbpsSteady), num(r.UlMbpsP10), num(r.UlMbpsP90),
 		num(r.RttIdleMin), num(r.RttIdleP50), num(r.RttIdleP95), num(r.RttDlP50), num(r.RttDlP95), num(r.RttUlP50), num(r.RttUlP95),
-		num(r.JitterMs), num(r.PdvMs), num(r.ProbeLossPct), num(r.BufferDelayPctDl), num(r.BufferDelayPctUl), num(r.TCPEfficiencyPctDl),
+		num(r.JitterMs), num(r.PdvMs), num(r.LossIdlePct), num(r.LossDlPct), num(r.LossUlPct), num(r.LossDownPct), num(r.LossUpPct),
+		num(r.BufferDelayPctDl), num(r.BufferDelayPctUl), num(r.TCPEfficiencyPctDl),
 		num(r.BrowseMsMedian), num(r.StreamStartupMs), numInt(r.StreamStalls), num(r.StreamStallMs), str(r.StreamMaxLevel),
 		csvSafe(strings.Join(r.Flags, ";")), strconv.Itoa(r.CalcVersion), str(r.CcAlgo),
 	}

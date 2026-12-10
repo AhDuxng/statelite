@@ -37,6 +37,11 @@ type Result struct {
 	JitterMs           *float64
 	PdvMs              *float64
 	ProbeLossPct       *float64
+	LossIdlePct        *float64
+	LossDlPct          *float64
+	LossUlPct          *float64
+	LossDownPct        *float64
+	LossUpPct          *float64
 	TCPEfficiencyPctDl *float64
 	DlStreamsUsed      *int
 	UlStreamsUsed      *int
@@ -69,6 +74,9 @@ const (
 	seriesCellUs     = 500_000
 	cpuBoundLoopMs   = 50.0
 	receiverLimitPct = 50.0
+	// Smallest MSS of a 1500-byte path: IPv6 1500 - 40 (RFC 8200) - 20 (RFC 9293) - 12 timestamps option (RFC 7323).
+	// IPv4 gives 1448, or 1460 and 1440 without timestamps. Starlink measured 1448 (IPv4) and 1428 (IPv6).
+	tunnelMssMin = 1428
 )
 
 func Compute(sp *protocol.Spool) Result {
@@ -91,6 +99,7 @@ func Compute(sp *protocol.Spool) Result {
 	}
 	probeTimeoutUs := int64(prm.ProbeTimeoutMs) * 1000
 	latency(&r, sp.Probes, phases, skipUs, probeTimeoutUs)
+	udpMetrics(&r, sp)
 	clientMetrics(&r, sp.Client)
 	r.DataUsedMb = dataUsedMb(idx, sp.HTTP)
 	r.Flags = flags(sp, idx, phases)
@@ -262,7 +271,6 @@ func latency(r *Result, probes []protocol.ProbeRecord, phases map[string]window,
 		r.RttIdleMin = finite(stats.Min(idle))
 		r.RttIdleP50 = finite(stats.Quantile(0.5, idle))
 		r.RttIdleP95 = finite(stats.Quantile(0.95, idle))
-		r.PdvMs = finite(rfc5481PDV(idle))
 	}
 	if j, ok := rfc3550Jitter(byPhase[protocol.PhaseIdle]); ok {
 		r.JitterMs = finite(j)
@@ -319,11 +327,6 @@ func rfc3550Jitter(list []probeSample) (float64, bool) {
 		steps++
 	}
 	return j, steps > 0
-}
-
-// rfc5481PDV is the 99.9th percentile minus the minimum (RFC 5481 §4.2, §11), on RTT.
-func rfc5481PDV(rtts []float64) float64 {
-	return stats.Quantile(0.999, rtts) - stats.Min(rtts)
 }
 
 func clientMetrics(r *Result, records []protocol.ClientRecord) {

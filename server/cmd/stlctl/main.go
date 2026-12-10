@@ -28,6 +28,7 @@ import (
 	"github.com/statelite/statelite/server/internal/geofeed"
 	"github.com/statelite/statelite/server/internal/jobs"
 	"github.com/statelite/statelite/server/internal/protocol"
+	"github.com/statelite/statelite/server/internal/stats"
 	"github.com/statelite/statelite/server/internal/store"
 	"github.com/statelite/statelite/server/internal/token"
 )
@@ -43,6 +44,7 @@ const usage = `stlctl <command>
   geofeed import --feed feed.csv --pops pops.csv
   aggregate
   recompute [--calc-version N]
+  status                       nodes, open alerts, reference paths of the last hour
   spool dump FILE.slr [--records]
   run --api https://APP_DOMAIN [--mode speed] [--node ID] [--insecure]
   run --ws wss://NODE --token T --origin ORIGIN [--insecure]
@@ -148,6 +150,8 @@ func run(ctx context.Context, cmd string, args []string) error {
 		return geofeedImport(ctx, st, args)
 	case "aggregate":
 		return insertJob(ctx, pool, jobs.AggregateArgs{})
+	case "status":
+		return status(ctx, st)
 	case "recompute":
 		fs := flag.NewFlagSet("recompute", flag.ContinueOnError)
 		calc := fs.Int("calc-version", protocol.CalcVersion, "recompute sessions whose result is older than this calc version")
@@ -168,6 +172,64 @@ func run(ctx context.Context, cmd string, args []string) error {
 	}
 	fmt.Fprint(os.Stderr, usage)
 	return fmt.Errorf("unknown command %q", cmd)
+}
+
+func status(ctx context.Context, st *store.Store) error {
+	now := time.Now()
+	nodes, err := st.NodeHealth(ctx)
+	if err != nil {
+		return err
+	}
+	fmt.Println("NODES")
+	for _, n := range nodes {
+		seen := "never"
+		if n.LastSeenAt != nil {
+			seen = now.Sub(*n.LastSeenAt).Round(time.Second).String() + " ago"
+		}
+		fmt.Printf("  %-8s enabled=%-5v seen=%-12s %s\n", n.ID, n.Enabled, seen, n.LastHeartbeat)
+	}
+	alerts, err := st.OpenAlerts(ctx)
+	if err != nil {
+		return err
+	}
+	fmt.Println("OPEN ALERTS")
+	for _, a := range alerts {
+		fmt.Printf("  %-16s %-16s since %s %s\n", a.Kind, a.Subject, a.OpenedAt.Local().Format(time.DateTime), a.Detail)
+	}
+	samples, err := st.RefSamplesSince(ctx, now.Add(-time.Hour))
+	if err != nil {
+		return err
+	}
+	type path struct{ node, target string }
+	byPath := map[path][]store.RefSample{}
+	var order []path
+	for _, r := range samples {
+		k := path{r.NodeID, r.Target}
+		if _, ok := byPath[k]; !ok {
+			order = append(order, k)
+		}
+		byPath[k] = append(byPath[k], r)
+	}
+	fmt.Println("REFERENCE PATHS (last hour: rounds, round-trip loss, median of round medians, lowest min)")
+	for _, k := range order {
+		rows := byPath[k]
+		sent, received := 0, 0
+		var medians, mins []float64
+		for _, r := range rows {
+			sent += r.Sent
+			received += r.Received
+			if r.RttMedianMs != nil {
+				medians = append(medians, *r.RttMedianMs)
+				mins = append(mins, *r.RttMinMs)
+			}
+		}
+		line := fmt.Sprintf("  %s -> %-12s rounds=%-4d loss=%5.1f%%", k.node, k.target, len(rows), 100*float64(sent-received)/float64(sent))
+		if len(medians) > 0 {
+			line += fmt.Sprintf(" rtt=%.1f ms min=%.1f ms", stats.Median(medians), stats.Min(mins))
+		}
+		fmt.Println(line)
+	}
+	return nil
 }
 
 func insertJob(ctx context.Context, pool interface {
@@ -374,6 +436,7 @@ func spoolDump(path string, records bool) error {
 	out := map[string]any{"header": sp.Header, "result": compute.Compute(sp), "dumpedAt": time.Now().UTC()}
 	if records {
 		out["conns"], out["tcp"], out["probes"], out["phases"] = sp.Conns, sp.TCP, sp.Probes, sp.Phases
+		out["udpProbes"], out["udpStatus"], out["udpReport"] = sp.UDPProbes, sp.UDPStatus, sp.UDPReport
 	}
 	return enc.Encode(out)
 }
@@ -384,6 +447,7 @@ func runSession(ctx context.Context, args []string) error {
 	mode := fs.String("mode", protocol.ModeSpeed, "test mode")
 	nodeID := fs.String("node", "", "node id (default: API chooses)")
 	insecure := fs.Bool("insecure", false, "skip TLS verification (dev self-signed node)")
+	udp := fs.Bool("udp", true, "open the UDP probe channel (WebRTC) like the browser does")
 	origin := fs.String("origin", "", "Origin header for the node (default: --api)")
 	wsBase := fs.String("ws", "", "node WebSocket base; with --token skips the API")
 	tok := fs.String("token", "", "session token for --ws")
@@ -391,7 +455,7 @@ func runSession(ctx context.Context, args []string) error {
 		return err
 	}
 	if *wsBase != "" {
-		summary, err := client.Run(ctx, client.Options{WSBase: strings.TrimRight(*wsBase, "/"), Token: *tok, Origin: *origin, Insecure: *insecure})
+		summary, err := client.Run(ctx, client.Options{WSBase: strings.TrimRight(*wsBase, "/"), Token: *tok, Origin: *origin, Insecure: *insecure, UDP: *udp})
 		if err != nil {
 			return fmt.Errorf("measure: %w", err)
 		}
@@ -421,7 +485,7 @@ func runSession(ctx context.Context, args []string) error {
 		return err
 	}
 	fmt.Printf("session %s on node %s (%s)\n", created.SessionID, created.Node.ID, created.Node.WSBase)
-	summary, err := client.Run(ctx, client.Options{WSBase: created.Node.WSBase, Token: created.Token, Origin: *origin, Insecure: *insecure})
+	summary, err := client.Run(ctx, client.Options{WSBase: created.Node.WSBase, Token: created.Token, Origin: *origin, Insecure: *insecure, UDP: *udp})
 	if err != nil {
 		return fmt.Errorf("measure: %w", err)
 	}

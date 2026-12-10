@@ -12,6 +12,24 @@ let running: RunningSession | null = null;
 let nextRequestId = 1;
 const pendingStreams = new Map<number, { resolve: (payload: StreamPayload) => void; reject: (error: Error) => void }>();
 
+let udpOffer: ((sdp: string | null) => void) | null = null;
+let udpReport: ((received: string | null) => void) | null = null;
+
+const udp = {
+  offer: () =>
+    new Promise<string | null>((resolve) => {
+      udpOffer = resolve;
+      post({ type: 'udpOfferRequest' });
+    }),
+  accept: (sdp: string) => post({ type: 'udpAnswer', sdp }),
+  report: () =>
+    new Promise<string | null>((resolve) => {
+      udpReport = resolve;
+      post({ type: 'udpReportRequest' });
+    }),
+  close: () => post({ type: 'udpClose' }),
+};
+
 function post(message: WorkerOutbound) {
   scope.postMessage(message);
 }
@@ -43,6 +61,7 @@ scope.onmessage = (event) => {
           onPhase: (phase, state, durationMs) => post({ type: 'phase', phase, state, durationMs }),
           onLog: (text) => post({ type: 'log', message: text }),
           requestStream,
+          udp,
         },
       );
       void running.done.then((reason) => {
@@ -56,6 +75,14 @@ scope.onmessage = (event) => {
       return;
     case 'visibility':
       running?.setHidden(message.hidden);
+      return;
+    case 'udpOffer':
+      udpOffer?.(message.sdp);
+      udpOffer = null;
+      return;
+    case 'udpReport':
+      udpReport?.(message.received);
+      udpReport = null;
       return;
     case 'streamResult': {
       const pending = pendingStreams.get(message.requestId);

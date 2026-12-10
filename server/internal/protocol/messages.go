@@ -27,6 +27,21 @@ type ProbeAck struct {
 	Seq  int    `json:"seq"`
 }
 
+type UDPOffer struct {
+	Type string `json:"type"`
+	Sdp  string `json:"sdp"`
+}
+
+type UDPAnswer struct {
+	Type string `json:"type"`
+	Sdp  string `json:"sdp"`
+}
+
+type UDPReport struct {
+	Type     string `json:"type"`
+	Received string `json:"received"`
+}
+
 type OpenStreams struct {
 	Type    string `json:"type"`
 	Phase   string `json:"phase"`

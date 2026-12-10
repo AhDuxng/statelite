@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
 	"github.com/statelite/statelite/server/internal/aggregate"
@@ -30,6 +31,13 @@ func (AggregateArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{UniqueOpts: river.UniqueOpts{ByPeriod: time.Minute}}
 }
 
+// AggregateSoon runs at the next minute boundary, which is also its unique key: every change made
+// within one minute shares a single run that starts after all of them. Scheduling inside the minute
+// would let a change land after a run that already holds that minute's key and wait for the periodic job.
+func AggregateSoon(now time.Time) *river.InsertOpts {
+	return &river.InsertOpts{ScheduledAt: now.Truncate(time.Minute).Add(time.Minute), UniqueOpts: river.UniqueOpts{ByPeriod: time.Minute}}
+}
+
 type GeofeedRefreshArgs struct{}
 
 func (GeofeedRefreshArgs) Kind() string { return "geofeed_refresh" }
@@ -44,6 +52,7 @@ type Deps struct {
 	Snapshots *SnapshotWriter
 	Geofeed   GeofeedConfig
 	Location  *time.Location
+	Alerts    AlertConfig
 }
 
 type GeofeedConfig struct {
@@ -74,6 +83,11 @@ func (w *ComputeResultWorker) Work(ctx context.Context, job *river.Job[ComputeRe
 		return fmt.Errorf("save result %s: %w", sid, err)
 	}
 	w.deps.Logger.Info("session computed", "sessionId", sid, "flags", result.Flags, "fullTest", result.IsFullTest, "tookMs", time.Since(start).Milliseconds())
+	if client, err := river.ClientFromContextSafely[pgx.Tx](ctx); err == nil {
+		if _, err := client.Insert(ctx, AggregateArgs{}, AggregateSoon(time.Now())); err != nil {
+			w.deps.Logger.Warn("schedule aggregate", "sessionId", sid, "err", err)
+		}
+	}
 	return nil
 }
 
@@ -135,6 +149,8 @@ func SaveGeofeed(ctx context.Context, st *store.Store, dl *geofeed.Download) (in
 	return st.SaveGeofeed(ctx, dl.Feed, dl.Pops, dl.FeedSHA256, dl.PopsSHA256, prefixes)
 }
 
+const refSampleRetention = 30 * 24 * time.Hour
+
 type ExpireSessionsWorker struct {
 	river.WorkerDefaults[ExpireSessionsArgs]
 	deps Deps
@@ -149,7 +165,11 @@ func (w *ExpireSessionsWorker) Work(ctx context.Context, _ *river.Job[ExpireSess
 	if err != nil {
 		return err
 	}
-	w.deps.Logger.Info("expire sessions", "expired", expired, "purged", purged)
+	refs, err := w.deps.Store.PurgeRefSamples(ctx, time.Now().Add(-refSampleRetention))
+	if err != nil {
+		return err
+	}
+	w.deps.Logger.Info("expire sessions", "expired", expired, "purged", purged, "refSamplesPurged", refs)
 	return nil
 }
 
@@ -158,6 +178,7 @@ func Register(workers *river.Workers, deps Deps) {
 	river.AddWorker(workers, &AggregateWorker{deps: deps})
 	river.AddWorker(workers, &GeofeedRefreshWorker{deps: deps})
 	river.AddWorker(workers, &ExpireSessionsWorker{deps: deps})
+	river.AddWorker(workers, &MonitorWorker{deps: deps})
 }
 
 func PeriodicJobs(snapshotInterval time.Duration) []*river.PeriodicJob {
@@ -165,5 +186,6 @@ func PeriodicJobs(snapshotInterval time.Duration) []*river.PeriodicJob {
 		river.NewPeriodicJob(river.PeriodicInterval(snapshotInterval), func() (river.JobArgs, *river.InsertOpts) { return AggregateArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour), func() (river.JobArgs, *river.InsertOpts) { return GeofeedRefreshArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(time.Hour), func() (river.JobArgs, *river.InsertOpts) { return ExpireSessionsArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
+		river.NewPeriodicJob(river.PeriodicInterval(time.Minute), func() (river.JobArgs, *river.InsertOpts) { return MonitorArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 	}
 }

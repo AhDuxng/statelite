@@ -315,7 +315,7 @@ export interface components {
         Error: {
             error: {
                 /** @enum {string} */
-                code: "invalid_request" | "device_required" | "node_unauthorized" | "forbidden" | "not_starlink" | "not_found" | "raw_conflict" | "invalid_spool" | "rate_limited" | "node_busy" | "maintenance" | "internal";
+                code: "invalid_request" | "device_required" | "node_unauthorized" | "forbidden" | "not_starlink" | "not_found" | "pin_country_mismatch" | "raw_conflict" | "invalid_spool" | "rate_limited" | "node_busy" | "maintenance" | "internal";
                 message: string;
                 requestId: string;
             };
@@ -373,8 +373,13 @@ export interface components {
             lat?: number | null;
             lon?: number | null;
             accuracyM?: number | null;
-            /** @enum {string|null} */
-            locSource?: "gps" | "network" | "pin" | null;
+            /**
+             * @description `province` sends `provinceCode` and no coordinates: the session joins that province's statistics but never shows as a map point.
+             * @enum {string|null}
+             */
+            locSource?: "gps" | "network" | "pin" | "province" | null;
+            /** @example 01 */
+            provinceCode?: string | null;
             /** @enum {string|null} */
             connectionType?: "wifi" | "ethernet" | "cellular" | "unknown" | null;
             /** @enum {string|null} */
@@ -411,8 +416,20 @@ export interface components {
             bufferDelayPctDl?: number | null;
             bufferDelayPctUl?: number | null;
             jitterMs?: number | null;
+            /** @description RFC 5481 PDV (99.9th percentile minus minimum) of UDP probe RTT in the idle phase; null under 1001 samples */
             pdvMs?: number | null;
+            /** @description Share of TCP control probes without a reply within probeTimeoutMs, all phases; diagnostic only, not packet loss */
             probeLossPct?: number | null;
+            /** @description RFC 6673 round-trip loss of UDP probes in the idle phase (Tmax = udpTimeoutMs) */
+            lossIdlePct?: number | null;
+            /** @description Same during the download phase */
+            lossDlPct?: number | null;
+            /** @description Same during the upload phase */
+            lossUlPct?: number | null;
+            /** @description RFC 7680 one-way loss node to browser, all UDP probes */
+            lossDownPct?: number | null;
+            /** @description RFC 7680 one-way loss browser to node, probes the browser received */
+            lossUpPct?: number | null;
             tcpEfficiencyPctDl?: number | null;
             dlStreamsUsed?: number | null;
             ulStreamsUsed?: number | null;
@@ -595,6 +612,27 @@ export interface components {
             spoolFailed?: number;
             ccAlgo?: string;
             clockOffsetMs?: number | null;
+            /** @description Age of the oldest file in spool/pending */
+            spoolOldestPendingS?: number | null;
+            /** @description Reference probes since the last heartbeat (docs/11-deployment.md §7); absent while sessions run */
+            refs?: components["schemas"]["RefResult"][];
+        };
+        RefResult: {
+            target: string;
+            /** Format: date-time */
+            at: string;
+            sent: number;
+            received: number;
+            /** @description TCP handshake time */
+            rttMinMs?: number | null;
+            rttMedianMs?: number | null;
+        };
+        HeartbeatReply: {
+            refTargets: {
+                id: string;
+                /** @description host:port */
+                addr: string;
+            }[];
         };
     };
     responses: {
@@ -690,6 +728,15 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            /** @description `pin_country_mismatch`: a hand-placed pin lies inside a country other than the session's geofeed country. Nothing is stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     getSession: {
@@ -1102,13 +1149,16 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Stored */
-            204: {
+            /** @description Stored; reference targets for the node's next probes */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["HeartbeatReply"];
+                };
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
         };
     };

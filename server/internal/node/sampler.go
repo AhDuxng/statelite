@@ -29,6 +29,11 @@ func (s *Session) sampleConn(dc *dataConn, t int64) (protocol.TCPRecord, bool) {
 	if dc.mss.Load() == 0 {
 		dc.mss.Store(info.SndMss)
 	}
+	if dc.role == "dl" {
+		dc.lastCount.Store(info.BytesAcked)
+	} else {
+		dc.lastCount.Store(info.BytesReceived)
+	}
 	return rec, true
 }
 
@@ -42,24 +47,23 @@ func (s *Session) sampleOne(dc *dataConn) {
 	s.mu.Unlock()
 }
 
-// sampleAll returns the summed byte counters of open dl and ul connections, used for the live view.
+// sampleAll returns the summed byte counters of dl and ul connections, used for the live view. A closed connection
+// keeps contributing its last counter: dropping it would make the sum fall when the client closes streams at the end
+// of a phase, and the unsigned difference in runSampler would wrap to about 2^64 bytes.
 func (s *Session) sampleAll() (dlAcked, ulReceived uint64) {
 	t := s.now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, dc := range s.conns {
-		if dc.closed.Load() {
-			continue
+		if !dc.closed.Load() {
+			if rec, ok := s.sampleConn(dc, t); ok {
+				s.tcp = append(s.tcp, rec)
+			}
 		}
-		rec, ok := s.sampleConn(dc, t)
-		if !ok {
-			continue
-		}
-		s.tcp = append(s.tcp, rec)
 		if dc.role == "dl" {
-			dlAcked += rec.BytesAcked
+			dlAcked += dc.lastCount.Load()
 		} else {
-			ulReceived += rec.BytesReceived
+			ulReceived += dc.lastCount.Load()
 		}
 	}
 	return dlAcked, ulReceived
@@ -102,7 +106,7 @@ func (s *Session) runSampler(stop <-chan struct{}) {
 			continue
 		}
 		mbps := 0.0
-		if filled > liveWindowTicks && phase != protocol.PhaseIdle {
+		if filled > liveWindowTicks && phase != protocol.PhaseIdle && history[liveWindowTicks] >= history[0] {
 			window := float64(liveWindowTicks) * interval.Seconds()
 			mbps = float64(history[liveWindowTicks]-history[0]) * 8 / window / 1e6
 		}

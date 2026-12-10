@@ -44,6 +44,7 @@ type Config struct {
 	EstimateDlMbps    float64
 	EstimateUlMbps    float64
 	NodeScheme        string
+	RefTargets        []RefTarget
 }
 
 type Server struct {

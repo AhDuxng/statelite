@@ -22,6 +22,8 @@ func rows(now time.Time) []store.StatRow {
 	add("a", "01", 300, "starlink")
 	add("z", "79", 50, "fpt")
 	out = append(out, store.StatRow{DeviceID: "x", NetLabel: "starlink_vn", ProvinceCode: sp("01"), CountryCode: sp("LA"), GeofeedCountry: sp("VN"), NodeID: "hn1", CreatedAt: now, DlMbps: fp(9999)})
+	out = append(out, store.StatRow{DeviceID: "y", NetLabel: "starlink_vn", GeofeedCountry: sp("VN"), NodeID: "hn1", CreatedAt: now, DlMbps: fp(70)})
+	out = append(out, store.StatRow{DeviceID: "w", NetLabel: "starlink_roaming", GeofeedCountry: sp("PH"), NodeID: "hn1", CreatedAt: now, DlMbps: fp(60)})
 	return out
 }
 
@@ -49,11 +51,16 @@ func TestComputePerDeviceMedian(t *testing.T) {
 	if *hn.P50 != 170 {
 		t.Fatalf("device a must be median(100,300)=200; p50 of {120,140,160,180,200,200} must be 170, got %v", *hn.P50)
 	}
-	if hcm == nil || hcm.P50 != nil || hcm.NDevices != 1 {
-		t.Fatalf("hcm must be insufficient: %+v", hcm)
+	if hcm == nil || hcm.NDevices != 1 || hcm.P50 == nil || *hcm.P50 != 50 || *hcm.CI95Lo != 50 || *hcm.CI95Hi != 50 {
+		t.Fatalf("a single device must publish its own median: %+v", hcm)
 	}
-	if vn == nil || vn.NDevices != 7 {
-		t.Fatalf("vn %+v (mismatched-country row must be excluded)", vn)
+	if vn == nil || vn.NDevices != 8 {
+		t.Fatalf("vn %+v (a starlink_vn row without location counts for VN; the mismatched-country row does not)", vn)
+	}
+	for _, a := range aggs {
+		if a.Code == "PH" {
+			t.Fatalf("a foreign row without location must not create a country aggregate: %+v", a)
+		}
 	}
 	again := Compute(rows(now), now)
 	for i := range aggs {

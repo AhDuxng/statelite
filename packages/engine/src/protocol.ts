@@ -22,6 +22,8 @@ export interface MeasurementParams {
   connectTimeoutMs: number;
   browseRuns: number;
   streamDurationMs: number;
+  udpIntervalMs?: number;
+  udpTimeoutMs?: number;
 }
 
 export interface HelloMessage {
@@ -68,6 +70,15 @@ export interface PhaseEndMessage {
   reason: string;
 }
 
+export interface UdpAnswerMessage {
+  type: 'udp_answer';
+  sdp: string;
+}
+
+export interface UdpReportRequestMessage {
+  type: 'udp_report_request';
+}
+
 export interface EndMessage {
   type: 'end';
   reason: EndReason;
@@ -80,6 +91,8 @@ export type NodeMessage =
   | PhaseStartMessage
   | LiveMessage
   | PhaseEndMessage
+  | UdpAnswerMessage
+  | UdpReportRequestMessage
   | EndMessage;
 
 export interface BrowsePayload {
@@ -120,7 +133,12 @@ export interface ClientEvent {
   detail?: string;
 }
 
-export type ClientMessage = ProbeAck | ClientMetrics | ClientEvent;
+export type UdpMessage =
+  | { type: 'udp_offer'; sdp: string }
+  | { type: 'udp_skip' }
+  | { type: 'udp_report'; received: string };
+
+export type ClientMessage = ProbeAck | ClientMetrics | ClientEvent | UdpMessage;
 
 export interface PageManifest {
   objects: { name: string; bytes: number }[];
@@ -128,7 +146,17 @@ export interface PageManifest {
   totalBytes: number;
 }
 
-const nodeMessageTypes = new Set(['hello', 'probe', 'open_streams', 'phase_start', 'live', 'phase_end', 'end']);
+const nodeMessageTypes = new Set([
+  'hello',
+  'probe',
+  'open_streams',
+  'phase_start',
+  'live',
+  'phase_end',
+  'udp_answer',
+  'udp_report_request',
+  'end',
+]);
 
 export function parseNodeMessage(raw: string): NodeMessage | null {
   let value: unknown;

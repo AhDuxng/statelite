@@ -27,7 +27,6 @@ import { useLiveGauge } from './hooks/useLiveGauge';
 import { useMeasurement } from './hooks/useMeasurement';
 import { useNodeSelection } from './hooks/useNodeSelection';
 import { chooserModes, effectiveMode, estimateSeconds, type ChooserMode } from './lib/modes';
-import { PinStep } from './PinStep';
 import { ServerPicker } from './ServerPicker';
 
 export function MeasurePanel() {
@@ -53,29 +52,36 @@ export function MeasurePanel() {
   const [connectionOpen, setConnectionOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [warnOpen, setWarnOpen] = useState(false);
-  const [pinned, setPinned] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const skipLocationRef = useRef<(() => void) | null>(null);
   const autoRanRef = useRef(false);
 
   const mode = effectiveMode(chooser, params.test);
   const { status } = measurement;
   const running = status === 'running';
-  const busy = status === 'starting' || running || status === 'processing' || status === 'pin';
+  const busy = locating || status === 'starting' || running || status === 'processing';
   const gauge = useLiveGauge(measurement.liveStore, unit, locale);
   const chartRef = useLiveChart(measurement.liveStore, running);
   const unitLabel = unit === 'mbit' ? common('mbps') : common('mBps');
 
-  const launch = (answers: ConsentAnswers) => {
-    setPinned(false);
+  const launch = async (answers: ConsentAnswers) => {
+    setLocating(true);
+    const skipped = new Promise<void>((resolve) => {
+      skipLocationRef.current = resolve;
+    });
+    await Promise.race([geo.start(), skipped]);
+    skipLocationRef.current = null;
+    setLocating(false);
     void measurement.start({
       node: nodeSelection.selectedNode,
       mode,
       connectionType: answers.connectionType,
       purchaseChannel: answers.purchaseChannel,
-      requestLocation: geo.request,
+      finishLocation: geo.stop,
     });
   };
 
-  const proceed = () => consent.begin(launch);
+  const proceed = () => consent.begin((answers) => void launch(answers));
 
   const requestStart = () => {
     const usedMb = usage.data?.dataUsedMb ?? 0;
@@ -112,9 +118,8 @@ export function MeasurePanel() {
     .filter(Boolean)
     .join(' ');
 
-  const locationText = pinned
-    ? t('locationPinned')
-    : geo.status === 'pending'
+  const locationText =
+    geo.status === 'pending'
       ? t('locationWaiting')
       : geo.status === 'ok' && geo.fix
         ? t('locationGps', { accuracy: Math.round(geo.fix.accuracyM) })
@@ -147,6 +152,8 @@ export function MeasurePanel() {
         }}
       />
     );
+  } else if (locating) {
+    panel = <StatusPanel message={t('locating')} busy actionLabel={t('locationSkip')} onAction={() => skipLocationRef.current?.()} />;
   } else if (running) {
     panel = (
       <RunningPanel
@@ -178,7 +185,7 @@ export function MeasurePanel() {
         onStop={measurement.abort}
       />
     );
-  } else if (status === 'starting' || status === 'processing' || status === 'pin') {
+  } else if (status === 'starting' || status === 'processing') {
     panel = <StatusPanel message={status === 'starting' ? t('starting') : t('processing')} busy />;
   } else if (status === 'processingLate') {
     panel = <StatusPanel message={t('processingLate')} busy={false} linkHref="/history" linkLabel={t('openHistory')} />;
@@ -237,14 +244,14 @@ export function MeasurePanel() {
         panel={panel}
         onOpenConnection={() => setConnectionOpen(true)}
         onOpenServerPicker={() => setPickerOpen(true)}
-        onSetLocation={() => void geo.request()}
+        onSetLocation={() => void geo.start().then(geo.stop)}
       />
       {params.debug ? <DebugLog title={t('debugTitle')} lines={measurement.logs} /> : null}
       <ConnectionInfoPanel
         open={connectionOpen}
         onOpenChange={setConnectionOpen}
         serverLabel={node ? t('serverLine', { name: node.name, id: node.id }) : null}
-        locationLabel={geo.fix || pinned ? locationText : null}
+        locationLabel={geo.fix ? locationText : null}
       />
       <ServerPicker
         open={pickerOpen}
@@ -278,18 +285,6 @@ export function MeasurePanel() {
           proceed();
         }}
       />
-      {status === 'pin' ? (
-        <PinStep
-          initial={geo.fix}
-          accuracyM={measurement.pinAccuracyM}
-          onConfirm={(lat, lon) => {
-            setPinned(true);
-            void measurement.confirmPin(lat, lon);
-          }}
-          onRetryGps={geo.request}
-          onSkip={measurement.skipPin}
-        />
-      ) : null}
     </>
   );
 }

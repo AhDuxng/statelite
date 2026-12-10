@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/statelite/statelite/server/internal/jobs"
 	"github.com/statelite/statelite/server/internal/netclass"
 	"github.com/statelite/statelite/server/internal/protocol"
 	"github.com/statelite/statelite/server/internal/store"
@@ -259,6 +260,7 @@ type contextRequest struct {
 	Lon             *float64 `json:"lon"`
 	AccuracyM       *float64 `json:"accuracyM"`
 	LocSource       *string  `json:"locSource"`
+	ProvinceCode    *string  `json:"provinceCode"`
 	ConnectionType  *string  `json:"connectionType"`
 	PurchaseChannel *string  `json:"purchaseChannel"`
 }
@@ -275,6 +277,15 @@ func oneOf(v *string, allowed ...string) bool {
 	return false
 }
 
+func validContext(req contextRequest) bool {
+	validCoords := (req.Lat == nil) == (req.Lon == nil) &&
+		(req.Lat == nil || (*req.Lat >= -90 && *req.Lat <= 90 && *req.Lon >= -180 && *req.Lon <= 180))
+	byProvince := req.LocSource != nil && *req.LocSource == "province"
+	return validCoords && oneOf(req.LocSource, "gps", "network", "pin", "province") &&
+		oneOf(req.ConnectionType, "wifi", "ethernet", "cellular", "unknown") && oneOf(req.PurchaseChannel, "starlink", "viettel", "fpt", "skip") &&
+		(req.Lat == nil || req.LocSource != nil) && byProvince == (req.ProvinceCode != nil) && (!byProvince || req.Lat == nil)
+}
+
 func (s *Server) handleContext(w http.ResponseWriter, r *http.Request) {
 	deviceID, ok := s.requireDevice(w, r)
 	if !ok {
@@ -285,15 +296,41 @@ func (s *Server) handleContext(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, r, http.StatusBadRequest, "invalid_request", "invalid json")
 		return
 	}
-	validCoords := (req.Lat == nil) == (req.Lon == nil) &&
-		(req.Lat == nil || (*req.Lat >= -90 && *req.Lat <= 90 && *req.Lon >= -180 && *req.Lon <= 180))
-	if !validCoords || !oneOf(req.LocSource, "gps", "network", "pin") || !oneOf(req.ConnectionType, "wifi", "ethernet", "cellular", "unknown") ||
-		!oneOf(req.PurchaseChannel, "starlink", "viettel", "fpt", "skip") || (req.Lat != nil && req.LocSource == nil) {
+	if !validContext(req) {
 		s.writeError(w, r, http.StatusBadRequest, "invalid_request", "invalid context fields")
+		return
+	}
+	sessionID := r.PathValue("id")
+	if uuid.Validate(sessionID) != nil {
+		s.writeError(w, r, http.StatusNotFound, "not_found", "session not found")
 		return
 	}
 	ctx, cancel := dbCtx(r)
 	defer cancel()
+	if req.Lat != nil && *req.LocSource == "pin" {
+		conflict, err := s.store.PinCountryConflict(ctx, sessionID, deviceID, *req.Lat, *req.Lon)
+		if err != nil {
+			s.internalError(w, r, err)
+			return
+		}
+		if conflict {
+			s.writeError(w, r, http.StatusUnprocessableEntity, "pin_country_mismatch", "the pin lies in a different country from the connection")
+			return
+		}
+	}
+	if req.ProvinceCode != nil {
+		if err := s.store.SetProvince(ctx, sessionID, deviceID, *req.ProvinceCode); err != nil {
+			switch {
+			case errors.Is(err, store.ErrUnknownProvince):
+				s.writeError(w, r, http.StatusBadRequest, "invalid_request", "unknown province")
+			case errors.Is(err, store.ErrNotFound):
+				s.writeError(w, r, http.StatusNotFound, "not_found", "session not found")
+			default:
+				s.internalError(w, r, err)
+			}
+			return
+		}
+	}
 	c := store.SessionContext{Lat: req.Lat, Lon: req.Lon, AccuracyM: req.AccuracyM, LocSource: req.LocSource, ConnectionType: req.ConnectionType}
 	if req.PurchaseChannel != nil && *req.PurchaseChannel != "skip" {
 		c.PurchaseChannel = req.PurchaseChannel
@@ -302,7 +339,7 @@ func (s *Server) handleContext(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := s.store.SetContext(ctx, r.PathValue("id"), deviceID, c); err != nil {
+	if err := s.store.SetContext(ctx, sessionID, deviceID, c); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			s.writeError(w, r, http.StatusNotFound, "not_found", "session not found")
 			return
@@ -310,7 +347,21 @@ func (s *Server) handleContext(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
+	if req.Lat != nil || req.ProvinceCode != nil {
+		s.scheduleAggregate(r)
+	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) scheduleAggregate(r *http.Request) {
+	if s.river == nil {
+		return
+	}
+	ctx, cancel := dbCtx(r)
+	defer cancel()
+	if _, err := s.river.Insert(ctx, jobs.AggregateArgs{}, jobs.AggregateSoon(time.Now())); err != nil {
+		s.logger.Warn("schedule aggregate", "sessionId", r.PathValue("id"), "err", err)
+	}
 }
 
 func (s *Server) ownedSession(w http.ResponseWriter, r *http.Request) (*store.SessionView, string, bool) {
@@ -417,6 +468,8 @@ func metricsJSON(r *store.ResultRow) map[string]any {
 		"rttDlIncrease": diff(r.RttDlMean, r.RttIdleMin), "rttUlIncrease": diff(r.RttUlMean, r.RttIdleMin),
 		"bufferDelayPctDl": r.BufferDelayPctDl, "bufferDelayPctUl": r.BufferDelayPctUl,
 		"jitterMs": r.JitterMs, "pdvMs": r.PdvMs, "probeLossPct": r.ProbeLossPct, "tcpEfficiencyPctDl": r.TCPEfficiencyPctDl,
+		"lossIdlePct": r.LossIdlePct, "lossDlPct": r.LossDlPct, "lossUlPct": r.LossUlPct,
+		"lossDownPct": r.LossDownPct, "lossUpPct": r.LossUpPct,
 		"dlStreamsUsed": r.DlStreamsUsed, "ulStreamsUsed": r.UlStreamsUsed, "browseMsMedian": r.BrowseMsMedian,
 		"streamStartupMs": r.StreamStartupMs, "streamStalls": r.StreamStalls, "streamStallMs": r.StreamStallMs,
 		"streamMaxLevel": r.StreamMaxLevel, "streamNativeHls": r.StreamNativeHls, "dataUsedMb": r.DataUsedMb,
@@ -461,6 +514,7 @@ func (s *Server) handleDeleteSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.logger.Info("session deleted", "sessionId", r.PathValue("id"))
+	s.scheduleAggregate(r)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -486,6 +540,7 @@ func (s *Server) handleVisibility(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, r, http.StatusNotFound, "not_found", "session not found")
 		return
 	}
+	s.scheduleAggregate(r)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -500,6 +555,7 @@ func (s *Server) handleDeleteMe(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
+	s.scheduleAggregate(r)
 	http.SetCookie(w, &http.Cookie{Name: deviceCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: s.cfg.CookieSecure, SameSite: http.SameSiteLaxMode})
 	w.WriteHeader(http.StatusNoContent)
 }

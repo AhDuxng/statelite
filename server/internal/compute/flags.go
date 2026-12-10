@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"github.com/statelite/statelite/server/internal/protocol"
+	"github.com/statelite/statelite/server/internal/stats"
 )
 
 func flags(sp *protocol.Spool, idx *index, phases map[string]window) []string {
@@ -19,6 +20,9 @@ func flags(sp *protocol.Spool, idx *index, phases map[string]window) []string {
 	}
 	if cpuBound(sp.Client) {
 		set["client_cpu_bound"] = true
+	}
+	if tunnelSuspect(sp.Conns) {
+		set["tunnel_suspect"] = true
 	}
 	if dl.ok && receiverLimited(idx, dl) {
 		set["receiver_limited"] = true
@@ -85,6 +89,19 @@ func cpuBound(records []protocol.ClientRecord) bool {
 		}
 	}
 	return false
+}
+
+// tunnelSuspect marks a session whose connections negotiated an MSS below what any 1500-byte path gives. A VPN or
+// other tunnel between the browser and its Starlink exit lowers the MTU the browser's host sees, and so the MSS the
+// node reads; the measured path is then not Starlink alone (docs/05-measurement-protocol.md §8, "Cờ chất lượng").
+func tunnelSuspect(conns []protocol.ConnRecord) bool {
+	var mss []float64
+	for _, c := range conns {
+		if c.Mss > 0 {
+			mss = append(mss, float64(c.Mss))
+		}
+	}
+	return len(mss) > 0 && stats.Median(mss) < tunnelMssMin
 }
 
 func receiverLimited(idx *index, w window) bool {

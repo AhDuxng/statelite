@@ -45,6 +45,8 @@ type config struct {
 	UploadBackoffMax time.Duration `env:"UPLOAD_BACKOFF_MAX" envDefault:"10m"`
 	MediaDir         string        `env:"MEDIA_DIR" envDefault:"/var/lib/stl-node/media"`
 	MetricsListen    string        `env:"METRICS_LISTEN" envDefault:"127.0.0.1:9100"`
+	UDPListen        string        `env:"NODE_UDP_LISTEN"`
+	UDPPublicIPs     []string      `env:"NODE_UDP_PUBLIC_IPS"`
 }
 
 func main() {
@@ -106,6 +108,7 @@ func run(logger *slog.Logger) error {
 		NodeID: cfg.NodeID, Version: version, Listen: cfg.Listen, AppOrigin: cfg.AppOrigin,
 		CcAlgo: cfg.CcAlgo, MaxSessions: cfg.MaxSessions, CheckClientIP: cfg.CheckClientIP,
 		MediaDir: cfg.MediaDir, MsgSizeMax: cfg.MsgSizeMax,
+		UDPListen: cfg.UDPListen, UDPPublicIPs: cfg.UDPPublicIPs,
 	}, token.NewVerifier(pub, cfg.NodeID), spool, uploader, logger)
 	if err != nil {
 		return err
@@ -116,7 +119,7 @@ func run(logger *slog.Logger) error {
 	uploadCtx, cancelUpload := context.WithCancel(context.Background())
 	defer cancelUpload()
 	go uploader.Run(uploadCtx)
-	go uploader.RunHeartbeat(uploadCtx, version, cfg.CcAlgo, srv.Registry().Count)
+	go uploader.RunHeartbeat(uploadCtx, version, cfg.CcAlgo, srv.Registry().Count, node.DefaultRefProbe)
 	go serveMetrics(cfg.MetricsListen, srv, spool, logger)
 
 	listener, err := net.Listen("tcp", cfg.Listen)

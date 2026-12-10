@@ -1,19 +1,21 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { ApiNode, CreateSessionResponse, SessionContext } from '@statelite/api-client/types';
 import { engineVersion, type MeasurementParams, type PhaseName, type TestMode } from '@statelite/engine/protocol';
 import { runStreamTest, type HlsConstructor } from '@statelite/engine/stream';
 import type { WorkerInbound, WorkerOutbound } from '@statelite/engine/workerApi';
 import { apiClient, errorCode } from '@/lib/apiClient';
+import { writeLastResult } from '@/lib/lastResult';
 import { storageKeys, writeStorage } from '@/lib/storage';
 import { useRouter } from '@/i18n/navigation';
 import { createLiveStore, type LiveStore } from '../lib/liveStore';
 import { consentVersion } from '../lib/modes';
-import { settleWithin } from '../lib/settle';
-import { maxAccuracyM, type GeoFix } from './useGeolocation';
+import { createUdpBridge, type UdpBridge } from '../lib/udpBridge';
+import type { GeoFix } from './useGeolocation';
 
-export type MeasureStatus = 'idle' | 'starting' | 'running' | 'pin' | 'processing' | 'processingLate' | 'notStarlink' | 'error';
+export type MeasureStatus = 'idle' | 'starting' | 'running' | 'processing' | 'processingLate' | 'notStarlink' | 'error';
 export type MeasureError = 'busy' | 'rateLimited' | 'apiDown' | 'nodeUnreachable' | 'failed' | 'aborted';
 
 export interface StartOptions {
@@ -21,12 +23,11 @@ export interface StartOptions {
   mode: TestMode;
   connectionType: SessionContext['connectionType'];
   purchaseChannel: SessionContext['purchaseChannel'];
-  requestLocation: () => Promise<GeoFix | null>;
+  finishLocation: () => GeoFix | null;
 }
 
 const pollIntervalMs = 500;
 const pollTimeoutMs = 30000;
-const locationGraceMs = 2000;
 const busyRetries = 3;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -43,18 +44,18 @@ function retryAfterMs(response: Response): number {
 
 export function useMeasurement(debug: boolean) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [liveStore] = useState<LiveStore>(() => createLiveStore());
   const [status, setStatus] = useState<MeasureStatus>('idle');
   const [error, setError] = useState<MeasureError | null>(null);
   const [phase, setPhase] = useState<PhaseName | null>(null);
   const [donePhases, setDonePhases] = useState<PhaseName[]>([]);
   const [session, setSession] = useState<CreateSessionResponse | null>(null);
-  const [pinAccuracyM, setPinAccuracyM] = useState<number | null>(null);
   const [logs, setLogs] = useState<string[]>([]);
   const workerRef = useRef<Worker | null>(null);
+  const udpRef = useRef<UdpBridge | null>(null);
   const abortedRef = useRef(false);
-  const locationRef = useRef<Promise<boolean>>(Promise.resolve(false));
-  const sessionRef = useRef<CreateSessionResponse | null>(null);
+  const finishLocationRef = useRef<() => GeoFix | null>(() => null);
 
   const log = useCallback(
     (message: string) => {
@@ -76,6 +77,9 @@ export function useMeasurement(debug: boolean) {
           .GET('/v1/sessions/{id}', { params: { path: { id: created.sessionId } } })
           .catch(() => ({ response: null }));
         if (response?.status === 200) {
+          writeLastResult({ sessionId: created.sessionId, shareId: created.shareId });
+          void queryClient.invalidateQueries({ queryKey: ['history'] });
+          void queryClient.invalidateQueries({ queryKey: ['data'] });
           router.push(`/result/${created.shareId}`);
           return;
         }
@@ -84,10 +88,12 @@ export function useMeasurement(debug: boolean) {
       }
       setStatus('processingLate');
     },
-    [router],
+    [queryClient, router],
   );
 
   const stopWorker = useCallback(() => {
+    udpRef.current?.close();
+    udpRef.current = null;
     workerRef.current?.terminate();
     workerRef.current = null;
   }, []);
@@ -100,6 +106,7 @@ export function useMeasurement(debug: boolean) {
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
+      udpRef.current?.close();
       workerRef.current?.terminate();
       workerRef.current = null;
     };
@@ -109,8 +116,11 @@ export function useMeasurement(debug: boolean) {
     (created: CreateSessionResponse) => {
       const worker = new Worker(new URL('../../../workers/engine.worker.ts', import.meta.url), { type: 'module' });
       workerRef.current = worker;
+      const udp = createUdpBridge((message) => worker.postMessage(message));
+      udpRef.current = udp;
       worker.onmessage = (event: MessageEvent<WorkerOutbound>) => {
         const message = event.data;
+        if (udp.handle(message)) return;
         switch (message.type) {
           case 'live':
             liveStore.push(message.live);
@@ -137,8 +147,9 @@ export function useMeasurement(debug: boolean) {
           case 'error':
             log(message.message);
             return;
-          case 'done':
+          case 'done': {
             stopWorker();
+            const fix = finishLocationRef.current();
             setPhase(null);
             log(`done ${message.reason}`);
             if (abortedRef.current) {
@@ -152,11 +163,11 @@ export function useMeasurement(debug: boolean) {
               return;
             }
             setStatus('processing');
-            // getCurrentPosition's timeout only starts once the permission prompt is answered; an ignored prompt never settles.
-            void settleWithin(locationRef.current, locationGraceMs, true).then((needsPin) => {
-              if (needsPin) setStatus('pin');
-              else void poll(created);
-            });
+            const located = fix
+              ? postContext(created.sessionId, { lat: fix.lat, lon: fix.lon, accuracyM: fix.accuracyM, locSource: 'gps' })
+              : Promise.resolve();
+            void located.then(() => poll(created));
+          }
         }
       };
       worker.postMessage({
@@ -169,7 +180,7 @@ export function useMeasurement(debug: boolean) {
         hardwareConcurrency: typeof navigator.hardwareConcurrency === 'number' ? navigator.hardwareConcurrency : null,
       } satisfies WorkerInbound);
     },
-    [liveStore, log, poll, stopWorker],
+    [liveStore, log, poll, postContext, stopWorker],
   );
 
   const start = useCallback(
@@ -179,7 +190,7 @@ export function useMeasurement(debug: boolean) {
       setPhase(null);
       setDonePhases([]);
       setLogs([]);
-      setPinAccuracyM(null);
+      finishLocationRef.current = options.finishLocation;
       liveStore.reset();
       setStatus('starting');
 
@@ -202,6 +213,7 @@ export function useMeasurement(debug: boolean) {
         if (!result) {
           setStatus('error');
           setError('apiDown');
+          options.finishLocation();
           return;
         }
         if (result.data) {
@@ -211,38 +223,31 @@ export function useMeasurement(debug: boolean) {
         const code = errorCode(result.error);
         if (code === 'not_starlink') {
           setStatus('notStarlink');
+          options.finishLocation();
           return;
         }
         if (code === 'rate_limited') {
           setStatus('error');
           setError('rateLimited');
+          options.finishLocation();
           return;
         }
         if (code !== 'node_busy' || attempt === busyRetries) {
           setStatus('error');
           setError(code === 'node_busy' ? 'busy' : 'failed');
+          options.finishLocation();
           return;
         }
         await sleep(retryAfterMs(result.response));
       }
       if (!created) return;
 
-      sessionRef.current = created;
       writeStorage(storageKeys.lastEstimateMb, String(created.dataEstimateMb));
       setSession(created);
       setStatus('running');
       runEngine(created);
 
-      const sessionId = created.sessionId;
-      void postContext(sessionId, { connectionType: options.connectionType, purchaseChannel: options.purchaseChannel });
-      locationRef.current = options.requestLocation().then((fix) => {
-        if (fix && fix.accuracyM <= maxAccuracyM) {
-          void postContext(sessionId, { lat: fix.lat, lon: fix.lon, accuracyM: fix.accuracyM, locSource: 'gps' });
-          return false;
-        }
-        setPinAccuracyM(fix ? Math.round(fix.accuracyM) : null);
-        return true;
-      });
+      void postContext(created.sessionId, { connectionType: options.connectionType, purchaseChannel: options.purchaseChannel });
     },
     [liveStore, postContext, runEngine],
   );
@@ -251,21 +256,6 @@ export function useMeasurement(debug: boolean) {
     abortedRef.current = true;
     workerRef.current?.postMessage({ type: 'abort' } satisfies WorkerInbound);
   }, []);
-
-  const confirmPin = useCallback(
-    async (lat: number, lon: number) => {
-      const created = sessionRef.current;
-      if (!created) return;
-      await postContext(created.sessionId, { lat, lon, accuracyM: null, locSource: 'pin' });
-      void poll(created);
-    },
-    [poll, postContext],
-  );
-
-  const skipPin = useCallback(() => {
-    const created = sessionRef.current;
-    if (created) void poll(created);
-  }, [poll]);
 
   const reset = useCallback(() => {
     setStatus('idle');
@@ -279,12 +269,9 @@ export function useMeasurement(debug: boolean) {
     phase,
     donePhases,
     session,
-    pinAccuracyM,
     logs,
     start,
     abort,
-    confirmPin,
-    skipPin,
     reset,
   };
 }
