@@ -10,7 +10,8 @@ const minPdvSamples = 1001
 // udpMetrics derives packet loss and PDV from the UDP probe stream (docs/05 §8.2).
 // Round-trip loss per phase follows RFC 6673 with Tmax = udpTimeoutMs. With the browser's report,
 // one-way loss follows RFC 7680: downstream = sent but never received by the browser, upstream =
-// received by the browser but whose echo did not return within Tmax.
+// received by the browser but whose echo never returned. A late echo is round-trip loss under Tmax
+// but proves both legs delivered, as IRTT counts it.
 func udpMetrics(r *Result, sp *protocol.Spool) {
 	if len(sp.UDPProbes) == 0 {
 		return
@@ -22,7 +23,7 @@ func udpMetrics(r *Result, sp *protocol.Spool) {
 	r.LossUlPct = phaseLoss(sp.UDPProbes, protocol.PhaseUpload, back)
 	if sp.UDPReport != nil {
 		if has, ok := protocol.DecodeReceived(sp.UDPReport.Received); ok {
-			r.LossDownPct, r.LossUpPct = directionalLoss(sp.UDPProbes, has, back)
+			r.LossDownPct, r.LossUpPct = directionalLoss(sp.UDPProbes, has)
 		}
 	}
 	var rtts []float64
@@ -53,15 +54,21 @@ func phaseLoss(probes []protocol.UDPProbeRecord, phase string, back func(protoco
 	return finite(float64(lost) / float64(sent) * 100)
 }
 
-func directionalLoss(probes []protocol.UDPProbeRecord, has func(int) bool, back func(protocol.UDPProbeRecord) bool) (down, up *float64) {
+// directionalLoss returns nil when the browser's report misses a probe whose echo came back: the
+// report is then incomplete and cannot split the loss.
+func directionalLoss(probes []protocol.UDPProbeRecord, has func(int) bool) (down, up *float64) {
 	sent, arrived, returned := 0, 0, 0
 	for _, p := range probes {
 		sent++
+		echoed := p.TRecv != nil
 		if !has(p.Seq) {
+			if echoed {
+				return nil, nil
+			}
 			continue
 		}
 		arrived++
-		if back(p) {
+		if echoed {
 			returned++
 		}
 	}

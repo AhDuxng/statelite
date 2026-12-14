@@ -41,13 +41,60 @@ func HashSecret(secret []byte) []byte {
 	return sum[:]
 }
 
-func (s *Store) DeviceSecretHash(ctx context.Context, id string) ([]byte, error) {
+// DeviceSecretHash returns the device's secret hash and the device its sessions belong to: itself,
+// or the device it was merged into.
+func (s *Store) DeviceSecretHash(ctx context.Context, id string) ([]byte, string, error) {
 	var hash []byte
-	err := s.pool.QueryRow(ctx, `SELECT secret_hash FROM device WHERE id = $1 AND deleted_at IS NULL`, id).Scan(&hash)
+	var owner string
+	err := s.pool.QueryRow(ctx, `
+SELECT d.secret_hash, coalesce(d.merged_into, d.id)::text
+FROM device d LEFT JOIN device m ON m.id = d.merged_into
+WHERE d.id = $1 AND d.deleted_at IS NULL AND m.deleted_at IS NULL`, id).Scan(&hash, &owner)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrNotFound
+		return nil, "", ErrNotFound
 	}
-	return hash, err
+	return hash, owner, err
+}
+
+// MergeDevices makes every device in from count as into: their sessions move to into, and their
+// cookies resolve to into from then on. It returns the device they now count as and the number of
+// sessions moved.
+func (s *Store) MergeDevices(ctx context.Context, into string, from []string) (string, int64, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return "", 0, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	var root string
+	err = tx.QueryRow(ctx, `SELECT coalesce(merged_into, id)::text FROM device WHERE id = $1 AND deleted_at IS NULL`, into).Scan(&root)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", 0, fmt.Errorf("device %s: %w", into, ErrNotFound)
+	}
+	if err != nil {
+		return "", 0, err
+	}
+	var moved int64
+	for _, id := range from {
+		if id == root {
+			continue
+		}
+		var exists bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM device WHERE id = $1)`, id).Scan(&exists); err != nil {
+			return "", 0, err
+		}
+		if !exists {
+			return "", 0, fmt.Errorf("device %s: %w", id, ErrNotFound)
+		}
+		tag, err := tx.Exec(ctx, `UPDATE session SET device_id = $1 WHERE device_id = $2`, root, id)
+		if err != nil {
+			return "", 0, fmt.Errorf("move sessions of %s: %w", id, err)
+		}
+		moved += tag.RowsAffected()
+		if _, err := tx.Exec(ctx, `UPDATE device SET merged_into = $1 WHERE (id = $2 OR merged_into = $2) AND id <> $1`, root, id); err != nil {
+			return "", 0, fmt.Errorf("merge %s: %w", id, err)
+		}
+	}
+	return root, moved, tx.Commit(ctx)
 }
 
 func (s *Store) CreateDevice(ctx context.Context, id string, secretHash []byte) error {
@@ -103,14 +150,6 @@ func (s *Store) ListNodes(ctx context.Context) ([]Node, error) {
 		out = append(out, n)
 	}
 	return out, rows.Err()
-}
-
-func (s *Store) GetNode(ctx context.Context, id string) (Node, error) {
-	n, err := scanNode(s.pool.QueryRow(ctx, `SELECT `+nodeColumns+` FROM node n WHERE n.id = $1`, id))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return n, ErrNotFound
-	}
-	return n, err
 }
 
 func (s *Store) UpsertNode(ctx context.Context, n Node, keyHash []byte) error {

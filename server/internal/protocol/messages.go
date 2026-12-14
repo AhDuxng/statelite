@@ -64,11 +64,14 @@ type PhaseEnd struct {
 }
 
 type Live struct {
-	Type  string   `json:"type"`
-	Phase string   `json:"phase"`
-	T     int64    `json:"t"`
-	Mbps  float64  `json:"mbps"`
-	RttMs *float64 `json:"rttMs"`
+	Type       string   `json:"type"`
+	Phase      string   `json:"phase"`
+	T          int64    `json:"t"`
+	Mbps       float64  `json:"mbps"`
+	RttMs      *float64 `json:"rttMs"`
+	JitterMs   *float64 `json:"jitterMs"`
+	UDPRttMs   *float64 `json:"udpRttMs"`
+	UDPLossPct *float64 `json:"udpLossPct"`
 }
 
 type ClientMetrics struct {

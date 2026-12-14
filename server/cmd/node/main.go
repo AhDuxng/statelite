@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/signal"
 	"strings"
@@ -47,6 +48,7 @@ type config struct {
 	MetricsListen    string        `env:"METRICS_LISTEN" envDefault:"127.0.0.1:9100"`
 	UDPListen        string        `env:"NODE_UDP_LISTEN"`
 	UDPPublicIPs     []string      `env:"NODE_UDP_PUBLIC_IPS"`
+	StarlinkPrefixes string        `env:"NODE_STARLINK_PREFIXES" envDefault:"/etc/statelite/starlink-as14593.txt"`
 }
 
 func main() {
@@ -104,11 +106,17 @@ func run(logger *slog.Logger) error {
 		NodeID: cfg.NodeID, CentralURL: strings.TrimRight(cfg.CentralURL, "/"), APIKey: cfg.APIKey,
 		BackoffMax: cfg.UploadBackoffMax, Retention: cfg.SpoolRetention,
 	}, spool, &http.Client{Timeout: 90 * time.Second}, logger)
+	var pathPrefixes []netip.Prefix
+	if cfg.StarlinkPrefixes != "" {
+		if pathPrefixes, err = node.LoadPrefixes(cfg.StarlinkPrefixes); err != nil {
+			logger.Warn("path probe disabled", "err", err)
+		}
+	}
 	srv, err := node.NewServer(node.Config{
 		NodeID: cfg.NodeID, Version: version, Listen: cfg.Listen, AppOrigin: cfg.AppOrigin,
 		CcAlgo: cfg.CcAlgo, MaxSessions: cfg.MaxSessions, CheckClientIP: cfg.CheckClientIP,
 		MediaDir: cfg.MediaDir, MsgSizeMax: cfg.MsgSizeMax,
-		UDPListen: cfg.UDPListen, UDPPublicIPs: cfg.UDPPublicIPs,
+		UDPListen: cfg.UDPListen, UDPPublicIPs: cfg.UDPPublicIPs, PathPrefixes: pathPrefixes,
 	}, token.NewVerifier(pub, cfg.NodeID), spool, uploader, logger)
 	if err != nil {
 		return err

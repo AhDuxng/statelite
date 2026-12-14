@@ -15,6 +15,8 @@ const (
 	// MinCompareDevices applies only to the comparison box (F08). The map and reports publish a median from the first
 	// device and show the device count beside it (owner decision 09/12/2026, docs/09-data-quality-stats.md §1).
 	MinCompareDevices = 5
+	// MinCIDevices: below 6 devices a percentile bootstrap of the median is not meaningful, so no interval is published.
+	MinCIDevices      = 6
 	BootstrapResample = 2000
 	CountryVN         = "VN"
 )
@@ -137,8 +139,11 @@ func summarize(code string, window int, m Metric, rows []store.StatRow, start, e
 	}
 	xs := sortedValues(medians)
 	p10, p50, p90 := stats.QuantileR7(0.1, xs), stats.QuantileR7(0.5, xs), stats.QuantileR7(0.9, xs)
-	ci := stats.BootstrapMedianCI(xs, BootstrapResample, Seed(code, m.Name, strconv.Itoa(window), end.UTC().Format("2006-01-02")))
-	agg.P10, agg.P50, agg.P90, agg.CI95Lo, agg.CI95Hi = &p10, &p50, &p90, &ci.Lo, &ci.Hi
+	agg.P10, agg.P50, agg.P90 = &p10, &p50, &p90
+	if len(xs) >= MinCIDevices {
+		ci := stats.BootstrapMedianCI(xs, BootstrapResample, Seed(code, m.Name, strconv.Itoa(window), end.UTC().Format("2006-01-02")))
+		agg.CI95Lo, agg.CI95Hi = &ci.Lo, &ci.Hi
+	}
 	return agg
 }
 

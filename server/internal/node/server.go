@@ -30,6 +30,7 @@ type Config struct {
 	MsgSizeMax    int
 	UDPListen     string
 	UDPPublicIPs  []string
+	PathPrefixes  []netip.Prefix
 }
 
 type Server struct {

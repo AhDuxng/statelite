@@ -14,7 +14,7 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
   const t = await getTranslations('about');
   return (
     <ProsePage title={t('h1')}>
-      <img src="/illustrations/constellation.svg" alt="" width={360} height={220} className="h-auto w-full max-w-[360px]" />
+      <img src="/illustrations/constellation.svg" alt="" loading="lazy" width={360} height={220} className="h-auto w-full max-w-[360px]" />
       <div className="flex flex-col gap-4 text-[17px] leading-[1.6] text-text2">
         <p className="m-0">{t('p1')}</p>
         <p className="m-0">{t('p2')}</p>

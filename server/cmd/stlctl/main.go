@@ -38,6 +38,7 @@ const usage = `stlctl <command>
   migrate up|down
   keys gen
   node add --id ID --name NAME --host HOST [--city C] [--region VN] [--lat X --lon Y] [--max-sessions 2]
+  device merge --into ID FROM_ID...   one measuring machine = one device; run aggregate after
   province import FILE.geojson
   geo import-countries FILE.geojson
   geo export-countries OUT.geojson
@@ -131,6 +132,17 @@ func run(ctx context.Context, cmd string, args []string) error {
 			return errors.New("usage: node add ...")
 		}
 		return nodeAdd(ctx, st, rest)
+	case "device":
+		c, rest := sub(args)
+		if c != "merge" || len(rest) < 3 || rest[0] != "--into" {
+			return errors.New("usage: device merge --into ID FROM_ID...")
+		}
+		root, moved, err := st.MergeDevices(ctx, rest[1], rest[2:])
+		if err != nil {
+			return err
+		}
+		fmt.Printf("merged %d devices into %s, moved %d sessions\n", len(rest)-2, root, moved)
+		return nil
 	case "province":
 		c, rest := sub(args)
 		if c != "import" || len(rest) != 1 {
@@ -437,6 +449,7 @@ func spoolDump(path string, records bool) error {
 	if records {
 		out["conns"], out["tcp"], out["probes"], out["phases"] = sp.Conns, sp.TCP, sp.Probes, sp.Phases
 		out["udpProbes"], out["udpStatus"], out["udpReport"] = sp.UDPProbes, sp.UDPStatus, sp.UDPReport
+		out["hops"], out["pathStatus"] = sp.Hops, sp.PathStatus
 	}
 	return enc.Encode(out)
 }

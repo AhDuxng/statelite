@@ -17,6 +17,7 @@ export interface LineChartData {
   xIsTime: boolean;
   formatX: (value: number) => string;
   formatY: (value: number) => string;
+  onCursor?: (index: number | null) => void;
 }
 
 export function useLineChart(data: LineChartData | null, height: number) {
@@ -40,13 +41,14 @@ export function useLineChart(data: LineChartData | null, height: number) {
           height,
           legend: { show: false },
           cursor: { y: false, points: { size: 6 } },
+          hooks: current.onCursor ? { setCursor: [(u) => current.onCursor?.(u.cursor.idx ?? null)] } : {},
           scales: { x: { time: false }, y: { range: (_u, _min, max) => [0, Math.max(1, max * 1.1)] } },
           axes: [
             {
               stroke: '#56666C',
               grid: { show: false },
               ticks: { stroke: '#E3EAEC' },
-              values: (_u, ticks) => ticks.map((tick) => current.formatX(tick)),
+              values: (_u, ticks) => ticks.map((tick) => current.formatX(tick)).map((label, index, all) => (index > 0 && label === all[index - 1] ? '' : label)),
               font: '12px Roboto, system-ui, sans-serif',
             },
             {

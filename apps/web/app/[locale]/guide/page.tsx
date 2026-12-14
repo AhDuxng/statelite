@@ -16,7 +16,7 @@ export default async function GuidePage({ params }: { params: Promise<{ locale: 
   const t = await getTranslations('guide');
   return (
     <ProsePage title={t('h1')} lead={t('lead')}>
-      <img src="/illustrations/devices.svg" alt={t('imgAlt')} width={360} height={240} className="h-auto w-full max-w-[360px]" />
+      <img src="/illustrations/devices.svg" alt={t('imgAlt')} loading="lazy" width={360} height={240} className="h-auto w-full max-w-[360px]" />
       {(['1', '2', '3', '4', '5'] as const).map((n) => (
         <ProseSection key={n} title={t(`s${n}h`)}>
           <p className="m-0">{t(`s${n}`)}</p>

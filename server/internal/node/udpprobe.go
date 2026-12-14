@@ -183,7 +183,14 @@ func (sess *Session) sendUDP(dc *webrtc.DataChannel, phase string) {
 	sess.udpLastSent = t
 	sess.mu.Unlock()
 	binary.BigEndian.PutUint32(buf, uint32(seq))
-	_ = dc.Send(buf)
+	if err := dc.Send(buf); err != nil {
+		// Never sent, so not a loss: drop the record and reuse the sequence number.
+		sess.mu.Lock()
+		if len(sess.udpProbes) == seq {
+			sess.udpProbes = sess.udpProbes[:seq-1]
+		}
+		sess.mu.Unlock()
+	}
 }
 
 func (sess *Session) echoUDP(seq int) {
@@ -195,6 +202,7 @@ func (sess *Session) echoUDP(seq int) {
 		return
 	}
 	sess.udpProbes[i].TRecv = &t
+	sess.lastUDPRttUs.Store(t - sess.udpProbes[i].TSent)
 }
 
 // finishUDP waits out the loss timeout after the last probe, then asks the browser which probes it

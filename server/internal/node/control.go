@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/netip"
 	"time"
 
 	"github.com/coder/websocket"
@@ -41,6 +42,9 @@ func (s *Server) handleControl(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(context.Background(), sessionHardLimit)
 	defer cancel()
 	sess := newSession(ctx, claims, ws, cc)
+	if addrPort, err := netip.ParseAddrPort(r.RemoteAddr); err == nil {
+		sess.clientAddr = addrPort.Addr()
+	}
 	if err := s.registry.Claim(sess, claims.ExpiresAt.Time, time.Now()); err != nil {
 		code := websocket.StatusTryAgainLater
 		if errors.Is(err, errUsed) {
@@ -85,6 +89,7 @@ func (s *Server) runSession(sess *Session) string {
 		Type: "hello", Sid: sess.sid, Protocol: protocol.Version, Node: s.cfg.NodeID,
 		T0Wall: sess.t0Wall.Format(time.RFC3339Nano), Mode: sess.claims.Mode, Prm: sess.prm,
 	})
+	sess.pathPrefixes = s.cfg.PathPrefixes
 	if s.udp != nil && sess.prm.UDPIntervalMs > 0 && protocol.HasLoadOrIdle(sess.claims.Mode) {
 		sess.setupUDP(s.udp)
 	}
@@ -135,10 +140,20 @@ func (sess *Session) runIdle() {
 	duration := sess.prm.IdleProbeCount * sess.prm.ProbeIntervalMs
 	sess.send(protocol.PhaseStart{Type: "phase_start", Phase: protocol.PhaseIdle, T: tStart, DurationMs: duration})
 	stopUDP := sess.startUDP(protocol.PhaseIdle)
+	pathDone := make(chan struct{})
+	if sess.prm.PathRounds > 0 && len(sess.pathPrefixes) > 0 {
+		go func() {
+			sess.probePath(sess.pathPrefixes)
+			close(pathDone)
+		}()
+	} else {
+		close(pathDone)
+	}
 	reason := "duration"
 	if !sess.probeLoop(protocol.PhaseIdle, sess.prm.IdleProbeCount, nil) {
 		reason = "aborted"
 	}
+	<-pathDone
 	stopUDP()
 	sess.endPhase(protocol.PhaseIdle, tStart, reason)
 }
@@ -278,7 +293,9 @@ func (sess *Session) ackProbe(seq int) {
 		return
 	}
 	sess.probes[i].TRecv = &t
-	sess.lastRttUs.Store(t - sess.probes[i].TSent)
+	rtt := t - sess.probes[i].TSent
+	sess.lastRttUs.Store(rtt)
+	sess.liveJitter.add(sess.probes[i].Phase, rtt)
 }
 
 func (sess *Session) readControl() {

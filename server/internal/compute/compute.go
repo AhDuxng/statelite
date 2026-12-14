@@ -42,6 +42,8 @@ type Result struct {
 	LossUlPct          *float64
 	LossDownPct        *float64
 	LossUpPct          *float64
+	PopRttMs           *float64
+	AccessRttMs        *float64
 	TCPEfficiencyPctDl *float64
 	DlStreamsUsed      *int
 	UlStreamsUsed      *int
@@ -100,6 +102,7 @@ func Compute(sp *protocol.Spool) Result {
 	probeTimeoutUs := int64(prm.ProbeTimeoutMs) * 1000
 	latency(&r, sp.Probes, phases, skipUs, probeTimeoutUs)
 	udpMetrics(&r, sp)
+	pathMetrics(&r, sp)
 	clientMetrics(&r, sp.Client)
 	r.DataUsedMb = dataUsedMb(idx, sp.HTTP)
 	r.Flags = flags(sp, idx, phases)
@@ -163,6 +166,8 @@ type counter func(protocol.TCPRecord) float64
 func bytesAcked(s protocol.TCPRecord) float64    { return float64(s.BytesAcked) }
 func bytesReceived(s protocol.TCPRecord) float64 { return float64(s.BytesReceived) }
 
+// counterAt interpolates a cumulative counter linearly between the two samples around t, so a
+// window edge that falls between samples does not move a whole sample step into the window.
 func counterAt(samples []protocol.TCPRecord, t int64, f counter) float64 {
 	if len(samples) == 0 {
 		return 0
@@ -171,7 +176,14 @@ func counterAt(samples []protocol.TCPRecord, t int64, f counter) float64 {
 	if i == 0 {
 		return f(samples[0])
 	}
-	return f(samples[i-1])
+	if i == len(samples) {
+		return f(samples[i-1])
+	}
+	a, b := samples[i-1], samples[i]
+	if b.T <= a.T {
+		return f(b)
+	}
+	return f(a) + (f(b)-f(a))*float64(t-a.T)/float64(b.T-a.T)
 }
 
 func bytesBetween(idx *index, role string, from, to int64, f counter) float64 {
@@ -228,19 +240,23 @@ func tcpEfficiency(idx *index, w window) *float64 {
 	return finite((sent - retrans) / sent * 100)
 }
 
+// A TCP probe is never lost, only delayed: a reply after the timeout still measures the path, so
+// it stays in the RTT statistics and only counts towards the timeout share (probeLossPct).
 type probeSample struct {
 	seq   int
 	tSent int64
 	rttMs float64
 	lost  bool
+	late  bool
 }
 
 func probeRtts(probes []protocol.ProbeRecord, timeoutUs int64) map[string][]probeSample {
 	out := map[string][]probeSample{}
 	for _, p := range probes {
 		ps := probeSample{seq: p.Seq, tSent: p.TSent, lost: true}
-		if p.TRecv != nil && *p.TRecv-p.TSent <= timeoutUs {
+		if p.TRecv != nil {
 			ps.lost = false
+			ps.late = *p.TRecv-p.TSent > timeoutUs
 			ps.rttMs = float64(*p.TRecv-p.TSent) / 1000
 		}
 		out[p.Phase] = append(out[p.Phase], ps)
@@ -258,7 +274,7 @@ func latency(r *Result, probes []protocol.ProbeRecord, phases map[string]window,
 	for _, list := range byPhase {
 		for _, p := range list {
 			total++
-			if p.lost {
+			if p.lost || p.late {
 				lost++
 			}
 		}

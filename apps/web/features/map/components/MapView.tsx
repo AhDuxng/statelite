@@ -27,6 +27,7 @@ interface MapViewProps {
   search: ReactNode;
   updatedText: string;
   legend: ReactNode;
+  layerToggle: boolean;
   layer: 'points' | 'provinces';
   onLayerChange: (layer: 'points' | 'provinces') => void;
   onZoomIn: () => void;
@@ -49,7 +50,7 @@ export function MapView(props: MapViewProps) {
           {labels.cta}
         </Link>
       </aside>
-      <section ref={props.frameRef} aria-label={labels.mapAria} className="relative h-[70dvh] min-h-[420px] flex-1 bg-sea lg:h-auto">
+      <section ref={props.frameRef} aria-label={labels.mapAria} className="relative h-[70dvh] min-h-[420px] flex-none bg-sea lg:h-auto lg:flex-1">
         <div className="absolute inset-0">
           <div ref={props.mapRef} className="h-full w-full" />
         </div>
@@ -76,20 +77,22 @@ export function MapView(props: MapViewProps) {
             <FullscreenIcon />
           </button>
         </div>
-        <div className="absolute bottom-10 left-3">{props.legend}</div>
-        <div role="group" aria-label={labels.layerAria} className="absolute bottom-10 right-3 flex overflow-hidden rounded-lg border border-primary shadow-sm">
-          {(['points', 'provinces'] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={props.layer === value}
-              onClick={() => props.onLayerChange(value)}
-              className={`h-10 border-0 px-4 text-[14px] ${props.layer === value ? 'bg-primary font-medium text-ink' : 'bg-white text-text2 hover:bg-select hover:text-deep'}`}
-            >
-              {value === 'points' ? labels.points : labels.provinces}
-            </button>
-          ))}
-        </div>
+        <div className="absolute bottom-14 left-3 md:bottom-10">{props.legend}</div>
+        {props.layerToggle ? (
+          <div role="group" aria-label={labels.layerAria} className="absolute bottom-[152px] right-3 flex overflow-hidden rounded-lg border border-primary shadow-sm md:bottom-10">
+            {(['points', 'provinces'] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={props.layer === value}
+                onClick={() => props.onLayerChange(value)}
+                className={`h-10 border-0 px-4 text-[14px] ${props.layer === value ? 'bg-primary font-medium text-ink' : 'bg-white text-text2 hover:bg-select hover:text-deep'}`}
+              >
+                {value === 'points' ? labels.points : labels.provinces}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <span className="absolute bottom-2 right-3 rounded bg-white/80 px-2 py-0.5 text-[11px] text-text3">{labels.attribution}</span>
       </section>
     </div>

@@ -2,7 +2,7 @@ interface KeyValueTableProps {
   title: string;
   keyHeader: string;
   valueHeader: string;
-  rows: { key: string; value: string }[];
+  rows: { key: string; value: string; note?: string }[];
 }
 
 export function KeyValueTable({ title, keyHeader, valueHeader, rows }: KeyValueTableProps) {
@@ -19,8 +19,11 @@ export function KeyValueTable({ title, keyHeader, valueHeader, rows }: KeyValueT
         <tbody>
           {rows.map((row) => (
             <tr key={row.key} className="group">
-              <td className="border-b border-line-soft py-3 pl-2 text-text2 transition-colors group-hover:bg-panel">{row.key}</td>
-              <td className="num border-b border-line-soft py-3 pr-2 text-right text-primary-text transition-colors group-hover:bg-panel">{row.value}</td>
+              <td className="border-b border-line-soft py-3 pl-2 text-text2 transition-colors group-hover:bg-panel">
+                {row.key}
+                {row.note ? <span className="mt-1 block max-w-[560px] text-[13px] leading-snug text-text3">{row.note}</span> : null}
+              </td>
+              <td className="num border-b border-line-soft py-3 pr-2 text-right align-top text-primary-text transition-colors group-hover:bg-panel">{row.value}</td>
             </tr>
           ))}
         </tbody>

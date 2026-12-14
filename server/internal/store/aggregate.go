@@ -65,12 +65,14 @@ type Point struct {
 	DlMbps    *float64
 	UlMbps    *float64
 	RttIdleMs *float64
+	PopRttMs  *float64
+	AccessMs  *float64
 }
 
 func (s *Store) Points(ctx context.Context, since time.Time) ([]Point, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT s.share_id, s.created_at, s.node_id, ST_Y(s.location::geometry), ST_X(s.location::geometry),
-			s.country_code, s.province_code, r.dl_mbps_steady, r.ul_mbps_steady, r.rtt_idle_p50
+			s.country_code, s.province_code, r.dl_mbps_steady, r.ul_mbps_steady, r.rtt_idle_p50, r.pop_rtt_ms, r.access_rtt_ms
 		FROM session s JOIN session_result r ON r.session_id = s.id
 		WHERE s.status = 'computed' AND s.net_label IN ('starlink_vn', 'starlink_roaming')
 			AND r.is_full_test AND NOT (r.flags && ARRAY['tab_hidden', 'client_cpu_bound'])
@@ -85,7 +87,7 @@ func (s *Store) Points(ctx context.Context, since time.Time) ([]Point, error) {
 	var out []Point
 	for rows.Next() {
 		var p Point
-		if err := rows.Scan(&p.ShareID, &p.CreatedAt, &p.NodeID, &p.Lat, &p.Lon, &p.Country, &p.Province, &p.DlMbps, &p.UlMbps, &p.RttIdleMs); err != nil {
+		if err := rows.Scan(&p.ShareID, &p.CreatedAt, &p.NodeID, &p.Lat, &p.Lon, &p.Country, &p.Province, &p.DlMbps, &p.UlMbps, &p.RttIdleMs, &p.PopRttMs, &p.AccessMs); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
@@ -165,15 +167,6 @@ func (s *Store) MonthAggregates(ctx context.Context) ([]MonthAggregate, error) {
 		out = append(out, m)
 	}
 	return out, rows.Err()
-}
-
-func (s *Store) AggregatesComputedAt(ctx context.Context) (time.Time, error) {
-	var t *time.Time
-	err := s.pool.QueryRow(ctx, `SELECT max(computed_at) FROM aggregate_province`).Scan(&t)
-	if err != nil || t == nil {
-		return time.Time{}, err
-	}
-	return *t, nil
 }
 
 type ProvinceShape struct {

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/netip"
 	"slices"
-	"strings"
 
 	"github.com/statelite/statelite/server/internal/protocol"
 )
@@ -74,31 +73,6 @@ func (t *Table) allowed(addr netip.Addr) bool {
 		}
 	}
 	return false
-}
-
-func (t *Table) Len() int { return len(t.prefixes) }
-
-func ParseAllowlist(csv string) ([]netip.Prefix, error) {
-	var out []netip.Prefix
-	for _, item := range strings.Split(csv, ",") {
-		item = strings.TrimSpace(item)
-		if item == "" {
-			continue
-		}
-		if !strings.Contains(item, "/") {
-			addr, err := netip.ParseAddr(item)
-			if err != nil {
-				return nil, fmt.Errorf("allowlist %q: %w", item, err)
-			}
-			item = netip.PrefixFrom(addr, addr.BitLen()).String()
-		}
-		p, err := netip.ParsePrefix(item)
-		if err != nil {
-			return nil, fmt.Errorf("allowlist %q: %w", item, err)
-		}
-		out = append(out, p.Masked())
-	}
-	return out, nil
 }
 
 func ClientPrefix(addr netip.Addr) string {

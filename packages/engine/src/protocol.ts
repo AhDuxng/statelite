@@ -1,4 +1,3 @@
-export const protocolVersion = 1;
 export const engineVersion = 'web-1.0.0';
 
 export type TestMode = 'full' | 'speed' | 'download' | 'upload' | 'latency' | 'browse' | 'stream';
@@ -24,6 +23,8 @@ export interface MeasurementParams {
   streamDurationMs: number;
   udpIntervalMs?: number;
   udpTimeoutMs?: number;
+  pathRounds?: number;
+  pathMaxTtl?: number;
 }
 
 export interface HelloMessage {
@@ -61,6 +62,9 @@ export interface LiveMessage {
   t: number;
   mbps: number;
   rttMs: number | null;
+  jitterMs?: number | null;
+  udpRttMs?: number | null;
+  udpLossPct?: number | null;
 }
 
 export interface PhaseEndMessage {

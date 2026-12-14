@@ -53,10 +53,14 @@ export async function openUdpEcho(): Promise<UdpEcho | null> {
   channel.onmessage = (event: MessageEvent<ArrayBuffer>) => {
     const data = event.data;
     if (!(data instanceof ArrayBuffer) || data.byteLength < 4) return;
-    channel.send(data);
     const seq = new DataView(data).getUint32(0);
     bits = markReceived(bits, seq);
     maxSeq = Math.max(maxSeq, seq);
+    try {
+      channel.send(data);
+    } catch {
+      // The probe arrived; a failed echo counts as upstream loss on the node.
+    }
   };
   try {
     await pc.setLocalDescription(await pc.createOffer());

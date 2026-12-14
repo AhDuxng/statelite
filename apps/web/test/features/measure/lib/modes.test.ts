@@ -24,7 +24,7 @@ describe('live store', () => {
     });
     store.push({ type: 'live', phase: 'idle', t: 1_000_000, mbps: 0, rttMs: 30 });
     store.push({ type: 'live', phase: 'download', t: 7_000_000, mbps: 120, rttMs: 70 });
-    expect(store.latest).toEqual({ phase: 'download', mbps: 120, rttIdleMs: 30, rttLoadedMs: 70, elapsedS: 7 });
+    expect(store.latest).toMatchObject({ phase: 'download', mbps: 120, rttIdleMs: 30, rttLoadedMs: 70, elapsedS: 7 });
     expect(store.throughput).toEqual([null, 120]);
     expect(notified).toBe(2);
   });

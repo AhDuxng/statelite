@@ -7,6 +7,11 @@ export function provinceValue(props: ProvinceProps, windowKey: WindowKey, metric
   return props.windows[windowKey]?.[metric]?.p50 ?? null;
 }
 
+export function provinceCounts(props: ProvinceProps, windowKey: WindowKey): { devices: number; sessions: number } {
+  const stats = props.windows[windowKey];
+  return { devices: stats?.nDevices ?? 0, sessions: stats?.nSessions ?? 0 };
+}
+
 export function flattenProvinces(collection: ProvinceCollection, windowKey: WindowKey, metric: MapMetric) {
   return {
     type: 'FeatureCollection' as const,

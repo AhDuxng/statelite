@@ -2,8 +2,8 @@
 
 import { useEffect, useRef } from 'react';
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl';
-import { baseStyle, vietnamBounds, type SovereigntyText } from '../lib/baseStyle';
-import { addSovereigntyLabels } from '../lib/sovereignty';
+import { baseStyle, vietnamBounds } from '../lib/baseStyle';
+import { addSovereigntyLayers, type SovereigntyText } from '../lib/sovereignty';
 import { loadMapLibre } from '../lib/loadMapLibre';
 
 export interface MapMarker {
@@ -39,7 +39,7 @@ export function useMarkerMap(active: boolean, markers: MapMarker[], sovereignty:
       });
       mapRef.current = map;
       markerCtorRef.current = module.Marker;
-      map.on('load', () => addSovereigntyLabels(map, module.Marker, sovereigntyRef.current));
+      map.on('load', () => addSovereigntyLayers(map, sovereigntyRef.current));
     });
     return () => {
       cancelled = true;

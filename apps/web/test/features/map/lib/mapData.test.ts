@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PointCollection, ProvinceProps } from '@/lib/snapshot';
-import { filterPoints, provinceValue } from '@/features/map/lib/mapData';
+import { filterPoints, provinceCounts, provinceValue } from '@/features/map/lib/mapData';
 
 const province: ProvinceProps = {
   code: 'VN-HN',
@@ -10,8 +10,14 @@ const province: ProvinceProps = {
   center: [105.8, 21.0],
   bbox: [105.2, 20.5, 106.0, 21.4],
   windows: {
-    '30': { nDevices: 1, nSessions: 2, dl: { p10: 120, p50: 120, p90: 120 }, ul: null, rtt: null },
-    '90': { nDevices: 12, nSessions: 40, dl: { p10: 60, p50: 130, p90: 210 }, ul: null, rtt: { p10: 25, p50: 32, p90: 50 } },
+    '30': { nDevices: 1, nSessions: 2, dl: { p10: 120, p50: 120, p90: 120, nDevices: 1, nSessions: 2 }, ul: null, rtt: null },
+    '90': {
+      nDevices: 12,
+      nSessions: 40,
+      dl: { p10: 60, p50: 130, p90: 210, nDevices: 12, nSessions: 40 },
+      ul: null,
+      rtt: { p10: 25, p50: 32, p90: 50, nDevices: 9, nSessions: 31 },
+    },
   },
 };
 
@@ -38,5 +44,12 @@ describe('filterPoints', () => {
   it('filters by country and time window', () => {
     expect(filterPoints(points, 'VN', 30, now).features.map((f) => f.properties.s)).toEqual(['a']);
     expect(filterPoints(points, null, 730, now).features).toHaveLength(3);
+  });
+});
+
+describe('provinceCounts', () => {
+  it('reads devices and tests of the chosen window, zero when the window is empty', () => {
+    expect(provinceCounts(province, '90')).toEqual({ devices: 12, sessions: 40 });
+    expect(provinceCounts(province, '730')).toEqual({ devices: 0, sessions: 0 });
   });
 });

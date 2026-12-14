@@ -117,8 +117,16 @@ func (s *Session) runSampler(stop <-chan struct{}) {
 func (s *Session) sendLive(phase string, mbps float64) {
 	msg := protocol.Live{Type: "live", Phase: phase, T: s.now(), Mbps: mbps}
 	if rtt := s.lastRttUs.Load(); rtt >= 0 {
-		ms := float64(rtt) / 1000
-		msg.RttMs = &ms
+		msg.RttMs = msPtr(rtt)
 	}
+	if rtt := s.lastUDPRttUs.Load(); rtt >= 0 {
+		msg.UDPRttMs = msPtr(rtt)
+	}
+	s.mu.Lock()
+	if j, ok := s.liveJitter.value(phase); ok {
+		msg.JitterMs = &j
+	}
+	msg.UDPLossPct = s.liveUDPLoss(phase, msg.T)
+	s.mu.Unlock()
 	s.send(msg)
 }

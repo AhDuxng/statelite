@@ -2,20 +2,14 @@ import type { FilterSpecification, LayerSpecification, StyleSpecification } from
 import { convertFilter } from '@maplibre/maplibre-gl-style-spec';
 import { layers, namedFlavor } from '@protomaps/basemaps';
 
-export const vietnamCenter: [number, number] = [106.3, 16.2];
-export const vietnamBounds: [number, number, number, number] = [102.1, 8.2, 117.5, 23.4];
-
-export const sovereigntyLabels = [
-  { key: 'bienDong', lon: 113.2, lat: 13.4 },
-] as const;
-
-export type SovereigntyText = Record<(typeof sovereigntyLabels)[number]['key'], string>;
+export const vietnamBounds: [number, number, number, number] = [102.1, 7.4, 117.5, 23.4];
 
 const land = '#F2F5F6';
 const sea = '#D6EBEE';
 
 // OSM names and Chinese-administered places inside the East Sea are never drawn from the basemap;
-// Hoang Sa and Truong Sa stay inside Vietnam's Natural Earth polygon (CLAUDE.md rule 10).
+// Hoang Sa and Truong Sa stay inside Vietnam's Natural Earth polygon and are named by sovereignty.ts
+// (CLAUDE.md rule 10).
 const eastSea: GeoJSON.Polygon = {
   type: 'Polygon',
   coordinates: [

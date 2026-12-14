@@ -107,7 +107,12 @@ export function CompareFeature({ sessionId, provinceName, variant }: CompareFeat
   }
 
   const data = summary.data;
-  const place = data?.scopeUsed === 'province' && provinceName ? provinceName : resultT('compareNation');
+  const place =
+    data?.scopeUsed === 'province' && provinceName
+      ? provinceName
+      : data?.scopeUsed === 'country' && data.countryCode && data.countryCode !== 'VN'
+        ? (new Intl.DisplayNames([locale], { type: 'region' }).of(data.countryCode) ?? data.countryCode)
+        : resultT('compareNation');
   const note =
     data && typeof data.percentile === 'number' ? resultT('compareNote', { pct: formatNumber(data.percentile, locale, 0), place }) : null;
   return (

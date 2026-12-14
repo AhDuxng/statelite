@@ -20,7 +20,7 @@ export function useMapData(searchEnabled: boolean) {
   const meta = useQuery({ queryKey: ['data', 'meta'], queryFn: () => fetchJson<SnapshotMeta>('/data/meta.json'), staleTime });
   const search = useQuery({
     queryKey: ['data', 'search'],
-    queryFn: () => fetchJson<SearchEntry[]>('/data/search-index.json'),
+    queryFn: () => fetchJson<{ entries: SearchEntry[] }>('/data/search-index.json'),
     staleTime: Number.POSITIVE_INFINITY,
     enabled: searchEnabled,
   });
@@ -29,6 +29,6 @@ export function useMapData(searchEnabled: boolean) {
     countries: countries.data?.countries ?? [],
     points: points.data ?? null,
     meta: meta.data ?? null,
-    searchIndex: search.data ?? [],
+    searchIndex: search.data?.entries ?? [],
   };
 }

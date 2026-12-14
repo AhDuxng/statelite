@@ -444,7 +444,7 @@ func (s *Server) resultJSON(v *store.SessionView, isOwner bool) map[string]any {
 	browser := strings.TrimSpace(client.Browser + " " + client.Major)
 	out := map[string]any{
 		"sessionId": nil, "shareId": v.ShareID, "status": "computed", "createdAt": v.CreatedAt.UTC().Format(time.RFC3339),
-		"nodeId": v.NodeID, "nodeName": v.NodeName, "nodeCity": v.NodeCity, "mode": v.Mode, "netLabel": v.NetLabel,
+		"nodeId": v.NodeID, "nodeName": v.NodeName, "nodeCity": v.NodeCity, "mode": v.Mode, "netLabel": v.NetLabel, "pop": v.Pop,
 		"provinceCode": v.ProvinceCode, "provinceNameVi": v.ProvinceNameVi, "provinceNameEn": v.ProvinceNameEn,
 		"countryCode": v.CountryCode, "locAccuracyM": v.LocAccuracyM, "locSource": v.LocSource, "connectionType": v.ConnectionType,
 		"browser": nilIfEmpty(browser), "os": nilIfEmpty(client.OS), "engineVersion": v.EngineVersion,
@@ -469,7 +469,7 @@ func metricsJSON(r *store.ResultRow) map[string]any {
 		"bufferDelayPctDl": r.BufferDelayPctDl, "bufferDelayPctUl": r.BufferDelayPctUl,
 		"jitterMs": r.JitterMs, "pdvMs": r.PdvMs, "probeLossPct": r.ProbeLossPct, "tcpEfficiencyPctDl": r.TCPEfficiencyPctDl,
 		"lossIdlePct": r.LossIdlePct, "lossDlPct": r.LossDlPct, "lossUlPct": r.LossUlPct,
-		"lossDownPct": r.LossDownPct, "lossUpPct": r.LossUpPct,
+		"lossDownPct": r.LossDownPct, "lossUpPct": r.LossUpPct, "popRttMs": r.PopRttMs, "accessRttMs": r.AccessRttMs,
 		"dlStreamsUsed": r.DlStreamsUsed, "ulStreamsUsed": r.UlStreamsUsed, "browseMsMedian": r.BrowseMsMedian,
 		"streamStartupMs": r.StreamStartupMs, "streamStalls": r.StreamStalls, "streamStallMs": r.StreamStallMs,
 		"streamMaxLevel": r.StreamMaxLevel, "streamNativeHls": r.StreamNativeHls, "dataUsedMb": r.DataUsedMb,

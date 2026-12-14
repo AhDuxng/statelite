@@ -38,9 +38,11 @@ type City struct {
 }
 
 type quantiles struct {
-	P10 float64 `json:"p10"`
-	P50 float64 `json:"p50"`
-	P90 float64 `json:"p90"`
+	P10       float64 `json:"p10"`
+	P50       float64 `json:"p50"`
+	P90       float64 `json:"p90"`
+	NDevices  int     `json:"nDevices"`
+	NSessions int     `json:"nSessions"`
 }
 
 type windowStats struct {
@@ -106,7 +108,7 @@ func q(a store.Aggregate) *quantiles {
 	if a.P50 == nil || a.P10 == nil || a.P90 == nil {
 		return nil
 	}
-	return &quantiles{P10: *a.P10, P50: *a.P50, P90: *a.P90}
+	return &quantiles{P10: *a.P10, P50: *a.P50, P90: *a.P90, NDevices: a.NDevices, NSessions: a.NSessions}
 }
 
 func statsFor(index map[aggKey]store.Aggregate, code string, window int) windowStats {
@@ -126,6 +128,7 @@ func (w *SnapshotWriter) pointsGeoJSON(points []store.Point) map[string]any {
 			"geometry": map[string]any{"type": "Point", "coordinates": []float64{round(p.Lon, 5), round(p.Lat, 5)}},
 			"properties": map[string]any{
 				"s": p.ShareID, "t": t, "n": p.NodeID, "dl": p.DlMbps, "ul": p.UlMbps, "rtt": p.RttIdleMs, "c": p.Country, "p": p.Province,
+				"pop": p.PopRttMs, "acc": p.AccessMs,
 			},
 		})
 	}

@@ -106,3 +106,32 @@ export function LogoMark({ size = 28 }: IconProps) {
     </svg>
   );
 }
+
+export function DeviceIcon({ size = 20 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <rect x="3.5" y="4" width="13" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M1.5 16h17" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function PopIcon({ size = 20 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path d="M10 9v8M6.5 17h7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <circle cx="10" cy="7" r="1.6" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M6.2 3.8a5.2 5.2 0 0 0 0 6.4M13.8 3.8a5.2 5.2 0 0 1 0 6.4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function ServerIcon({ size = 20 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <rect x="3.5" y="3" width="13" height="6" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="3.5" y="11" width="13" height="6" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M6.5 6h1.5M6.5 14h1.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}

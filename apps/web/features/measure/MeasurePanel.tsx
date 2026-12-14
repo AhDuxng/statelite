@@ -18,12 +18,15 @@ import { MeasureView } from './components/MeasureView';
 import { ModeSelector } from './components/ModeSelector';
 import { NotStarlinkNotice } from './components/NotStarlinkNotice';
 import { RunningPanel } from './components/RunningPanel';
+import { ScanPanel, type ScanStep } from './components/ScanPanel';
 import { StatusPanel } from './components/StatusPanel';
 import { UsageWarnDialog } from './components/UsageWarnDialog';
 import { useConsentFlow, type ConsentAnswers } from './hooks/useConsentFlow';
 import { useGeolocation } from './hooks/useGeolocation';
 import { useLiveChart } from './hooks/useLiveChart';
 import { useLiveGauge } from './hooks/useLiveGauge';
+import { useLiveTiles } from './hooks/useLiveTiles';
+import { LiveTiles } from './components/LiveTiles';
 import { useMeasurement } from './hooks/useMeasurement';
 import { useNodeSelection } from './hooks/useNodeSelection';
 import { chooserModes, effectiveMode, estimateSeconds, type ChooserMode } from './lib/modes';
@@ -35,6 +38,7 @@ export function MeasurePanel() {
   const phaseT = useTranslations('phases');
   const modeT = useTranslations('modes');
   const notStarlinkT = useTranslations('notStarlink');
+  const scanT = useTranslations('scan');
   const locale = useLocale();
   const searchParams = useSearchParams();
   const params = parseMeasureParams(new URLSearchParams(searchParams.toString()));
@@ -61,6 +65,7 @@ export function MeasurePanel() {
   const running = status === 'running';
   const busy = locating || status === 'starting' || running || status === 'processing';
   const gauge = useLiveGauge(measurement.liveStore, unit, locale);
+  const liveTiles = useLiveTiles(measurement.liveStore, unit, locale);
   const chartRef = useLiveChart(measurement.liveStore, running);
   const unitLabel = unit === 'mbit' ? common('mbps') : common('mBps');
 
@@ -93,13 +98,14 @@ export function MeasurePanel() {
   };
 
   const ready = !nodeSelection.loading && !nodeSelection.pinging;
+  const connection = connectionInfo.data;
+  const canMeasure = connection?.canMeasure === true;
   useEffect(() => {
-    if (!params.run || autoRanRef.current || !ready) return;
+    if (!params.run || autoRanRef.current || !ready || !canMeasure) return;
     autoRanRef.current = true;
     requestStart();
   });
 
-  const connection = connectionInfo.data;
   const networkText = connectionInfo.isPending
     ? t('networkChecking')
     : connection
@@ -160,8 +166,6 @@ export function MeasurePanel() {
         labels={{
           gauge: t('gaugeAria'),
           liveLabel: measurement.phase ? phaseT(measurement.phase) : t('starting'),
-          rttIdle: t('rttIdle'),
-          rttLoaded: t('rttLoaded'),
           chart: t('chartAria'),
           legendThroughput: t('legendThroughput'),
           legendRtt: t('legendRtt'),
@@ -177,10 +181,23 @@ export function MeasurePanel() {
         done={measurement.donePhases}
         arcRef={gauge.arcRef}
         valueRef={gauge.valueRef}
-        idleRef={gauge.idleRef}
-        loadedRef={gauge.loadedRef}
         clockRef={gauge.clockRef}
         chartRef={chartRef}
+        tiles={
+          <LiveTiles
+            label={t('liveTilesAria')}
+            tiles={[
+              { metric: 'dl', label: t('dl'), unit: unitLabel },
+              { metric: 'ul', label: t('ul'), unit: unitLabel },
+              { metric: 'rttIdle', label: t('rttIdle'), unit: common('ms') },
+              { metric: 'rttLoaded', label: t('rttLoaded'), unit: common('ms') },
+              { metric: 'jitter', label: t('liveJitter'), unit: common('ms') },
+              { metric: 'loss', label: t('liveLoss'), unit: '%' },
+            ]}
+            valueRefs={liveTiles.valueRefs}
+            sparkRefs={liveTiles.sparkRefs}
+          />
+        }
         canStop
         onStop={measurement.abort}
       />
@@ -189,6 +206,37 @@ export function MeasurePanel() {
     panel = <StatusPanel message={status === 'starting' ? t('starting') : t('processing')} busy />;
   } else if (status === 'processingLate') {
     panel = <StatusPanel message={t('processingLate')} busy={false} linkHref="/history" linkLabel={t('openHistory')} />;
+  } else if (status === 'idle' && measurement.error === null && (!canMeasure || (!ready && !nodeSelection.failed))) {
+    const networkStep: ScanStep = connection
+      ? canMeasure
+        ? {
+            label: scanT('network'),
+            value: connection.isStarlink
+              ? connection.pop
+                ? scanT('networkStarlinkPop', { asn: connection.asn ?? '', pop: connection.pop })
+                : scanT('networkStarlink', { asn: connection.asn ?? '' })
+              : scanT('networkTest'),
+            state: 'ok',
+          }
+        : { label: scanT('network'), value: scanT('networkOther'), state: 'fail' }
+      : connectionInfo.isError
+        ? { label: scanT('network'), value: scanT('apiDown'), state: 'fail' }
+        : { label: scanT('network'), value: t('networkChecking'), state: 'pending' };
+    const serverStep: ScanStep = node
+      ? { label: scanT('server'), value: [node.name, typeof nodeRtt === 'number' ? t('serverRtt', { rtt: formatMs(nodeRtt, locale) }) : null].filter(Boolean).join(' · '), state: ready ? 'ok' : 'pending' }
+      : { label: scanT('server'), value: nodeSelection.failed ? t('serverNone') : t('serverPicking'), state: nodeSelection.failed ? 'fail' : 'pending' };
+    const notStarlink = connection !== undefined && !canMeasure;
+    panel = (
+      <ScanPanel
+        title={notStarlink ? scanT('titleNotStarlink') : scanT('titleSearching')}
+        body={notStarlink ? scanT('bodyNotStarlink') : connectionInfo.isError ? scanT('bodyApiDown') : scanT('bodySearching')}
+        retrying={notStarlink || connectionInfo.isError ? scanT('retrying') : null}
+        steps={[networkStep, serverStep]}
+        tips={notStarlink ? [notStarlinkT('c1'), notStarlinkT('c2'), notStarlinkT('c3')] : []}
+        mapLabel={notStarlink ? notStarlinkT('seeMap') : null}
+        failed={notStarlink || connectionInfo.isError}
+      />
+    );
   } else if (status === 'error') {
     panel = <StatusPanel message={errorMessage ?? t('failed')} busy={false} actionLabel={common('retry')} onAction={measurement.reset} />;
   } else {

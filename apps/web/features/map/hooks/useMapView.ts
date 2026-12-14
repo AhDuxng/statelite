@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap, Popup } from 'maplibre-gl';
 import type { MapMetric } from '@/lib/mapScale';
-import { stepExpression } from '@/lib/mapScale';
+import { heatmapColor, stepExpression } from '@/lib/mapScale';
 import type { PointCollection } from '@/lib/snapshot';
-import { baseStyle, vietnamBounds, type SovereigntyText } from '../lib/baseStyle';
-import { addSovereigntyLabels } from '../lib/sovereignty';
+import { baseStyle, vietnamBounds } from '../lib/baseStyle';
+import { addSovereigntyLayers, type SovereigntyText } from '../lib/sovereignty';
 import { loadMapLibre } from '../lib/loadMapLibre';
 
 export type MapLayerMode = 'points' | 'provinces';
+export type MapMode = 'speed' | 'density';
 type Bbox = [number, number, number, number];
 
 export interface PopupLabels {
@@ -22,6 +23,7 @@ export interface PopupLabels {
 }
 
 interface MapViewOptions {
+  mode: MapMode;
   layer: MapLayerMode;
   metric: MapMetric;
   points: PointCollection | null;
@@ -116,9 +118,41 @@ export function useMapView(options: MapViewOptions) {
       map.on('load', () => {
         map.addSource('provinces', { type: 'geojson', data: emptyCollection });
         map.addSource('points', { type: 'geojson', data: emptyCollection, cluster: true, clusterRadius: 40, clusterMaxZoom: 11 });
+        map.addSource('heat', { type: 'geojson', data: emptyCollection });
         const firstLabel = map.getStyle().layers.find((layer) => layer.type === 'symbol')?.id;
         map.addLayer({ id: 'provinces-fill', type: 'fill', source: 'provinces', paint: { 'fill-color': noData, 'fill-opacity': 0.75 } }, firstLabel);
         map.addLayer({ id: 'provinces-line', type: 'line', source: 'provinces', paint: { 'line-color': '#FFFFFF', 'line-width': 1 } }, firstLabel);
+        map.addLayer(
+          {
+            id: 'heat',
+            type: 'heatmap',
+            source: 'heat',
+            layout: { visibility: 'none' },
+            paint: {
+              'heatmap-weight': 1,
+              'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 0.25, 9, 0.6, 13, 1],
+              'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 0, 3, 5, 9, 9, 16, 13, 22],
+              'heatmap-color': heatmapColor() as ExpressionSpecification,
+              'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0.85, 15, 0],
+            },
+          },
+          firstLabel,
+        );
+        map.addLayer({
+          id: 'heat-points',
+          type: 'circle',
+          source: 'heat',
+          minzoom: 12,
+          layout: { visibility: 'none' },
+          paint: {
+            'circle-color': '#1F7F88',
+            'circle-radius': 4,
+            'circle-stroke-color': '#FFFFFF',
+            'circle-stroke-width': 1,
+            'circle-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0, 13.5, 1],
+            'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0, 13.5, 1],
+          },
+        });
         map.addLayer({
           id: 'clusters',
           type: 'circle',
@@ -139,7 +173,7 @@ export function useMapView(options: MapViewOptions) {
           filter: ['!', ['has', 'point_count']],
           paint: { 'circle-color': noData, 'circle-radius': 6, 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 1.5 },
         });
-        addSovereigntyLabels(map, module.Marker, optionsRef.current.sovereignty);
+        addSovereigntyLayers(map, optionsRef.current.sovereignty);
         map.on('click', 'clusters', (event) => {
           const feature = event.features?.[0];
           const clusterId = feature?.properties?.cluster_id as number | undefined;
@@ -148,19 +182,21 @@ export function useMapView(options: MapViewOptions) {
           const center = feature.geometry.coordinates as [number, number];
           void source.getClusterExpansionZoom(clusterId).then((zoom) => map.easeTo({ center, zoom }));
         });
-        map.on('click', 'points', (event) => {
-          const feature = event.features?.[0];
-          if (!feature || feature.geometry.type !== 'Point') return;
-          popupRef.current
-            ?.setLngLat(feature.geometry.coordinates as [number, number])
-            .setDOMContent(popupContent(feature.properties ?? {}, optionsRef.current))
-            .addTo(map);
-        });
+        for (const layer of ['points', 'heat-points']) {
+          map.on('click', layer, (event) => {
+            const feature = event.features?.[0];
+            if (!feature || feature.geometry.type !== 'Point') return;
+            popupRef.current
+              ?.setLngLat(feature.geometry.coordinates as [number, number])
+              .setDOMContent(popupContent(feature.properties ?? {}, optionsRef.current))
+              .addTo(map);
+          });
+        }
         map.on('click', 'provinces-fill', (event) => {
           const code = event.features?.[0]?.properties?.code;
           if (typeof code === 'string') optionsRef.current.onSelectProvince(code);
         });
-        for (const layer of ['clusters', 'points', 'provinces-fill']) {
+        for (const layer of ['clusters', 'points', 'heat-points', 'provinces-fill']) {
           map.on('mouseenter', layer, () => (map.getCanvas().style.cursor = 'pointer'));
           map.on('mouseleave', layer, () => (map.getCanvas().style.cursor = ''));
         }
@@ -176,11 +212,11 @@ export function useMapView(options: MapViewOptions) {
     };
   }, []);
 
-  const { points, provinces, metric, layer, focus } = options;
+  const { points, provinces, mode, metric, layer, focus } = options;
 
   useEffect(() => {
     if (!loaded) return;
-    mapRef.current?.getSource<GeoJSONSource>('points')?.setData(points ?? emptyCollection);
+    for (const source of ['points', 'heat']) mapRef.current?.getSource<GeoJSONSource>(source)?.setData(points ?? emptyCollection);
   }, [loaded, points]);
 
   useEffect(() => {
@@ -198,12 +234,14 @@ export function useMapView(options: MapViewOptions) {
   useEffect(() => {
     const map = mapRef.current;
     if (!loaded || !map) return;
-    const showPoints = layer === 'points' ? 'visible' : 'none';
+    const density = mode === 'density';
+    const showPoints = !density && layer === 'points' ? 'visible' : 'none';
     map.setLayoutProperty('points', 'visibility', showPoints);
     map.setLayoutProperty('clusters', 'visibility', showPoints);
-    map.setPaintProperty('provinces-fill', 'fill-opacity', layer === 'provinces' ? 0.85 : 0);
+    for (const id of ['heat', 'heat-points']) map.setLayoutProperty(id, 'visibility', density ? 'visible' : 'none');
+    map.setPaintProperty('provinces-fill', 'fill-opacity', !density && layer === 'provinces' ? 0.85 : 0);
     popupRef.current?.remove();
-  }, [loaded, layer]);
+  }, [loaded, layer, mode]);
 
   const focusKey = focus ? focus.join(',') : '';
   useEffect(() => {

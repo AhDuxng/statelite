@@ -33,7 +33,7 @@ export function HeaderView(props: HeaderViewProps) {
           <LogoMark />
           <span className="font-display text-[18px] font-bold tracking-[0.12em]">STATELITE</span>
         </Link>
-        <nav aria-label={props.navLabel} className="order-3 -mx-4 flex w-[calc(100%+2rem)] flex-auto gap-x-7 overflow-x-auto whitespace-nowrap px-4 [scrollbar-width:none] md:order-none md:mx-0 md:w-auto md:overflow-visible md:px-0">
+        <nav aria-label={props.navLabel} className="order-3 -mx-4 flex w-[calc(100%+2rem)] flex-auto gap-x-4 overflow-x-auto text-[15px] md:gap-x-7 md:text-[16px] whitespace-nowrap px-4 [scrollbar-width:none] md:order-none md:mx-0 md:w-auto md:overflow-visible md:px-0">
           {props.items.map((item) => (
             <Link
               key={item.href}

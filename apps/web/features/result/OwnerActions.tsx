@@ -2,21 +2,11 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { DownloadIcon, TrashIcon } from '@/components/ui/icons';
-import { outlineButton, quietButton } from '@/components/ui/buttonStyles';
+import { TrashIcon } from '@/components/ui/icons';
+import { quietButton } from '@/components/ui/buttonStyles';
 import { Switch } from '@/components/ui/Switch';
 import { useRouter } from '@/i18n/navigation';
 import { useDeleteSession, useHidePoint } from './hooks/useSessionActions';
-
-export function CsvLink({ sessionId }: { sessionId: string }) {
-  const t = useTranslations('result');
-  return (
-    <a href={`/v1/sessions/${sessionId}/samples.csv`} download aria-label={t('csvAria')} className={outlineButton}>
-      <DownloadIcon />
-      {t('csv')}
-    </a>
-  );
-}
 
 export function DeleteButton({ sessionId }: { sessionId: string }) {
   const t = useTranslations('result');

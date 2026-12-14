@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import type { PhaseName } from '@statelite/engine/protocol';
 import { ArrowIcon } from '@/components/ui/icons';
 import { outlineButton } from '@/components/ui/buttonStyles';
@@ -8,8 +8,6 @@ import { PhaseBar } from './PhaseBar';
 export interface RunningLabels {
   gauge: string;
   liveLabel: string;
-  rttIdle: string;
-  rttLoaded: string;
   chart: string;
   legendThroughput: string;
   legendRtt: string;
@@ -28,10 +26,9 @@ interface RunningPanelProps {
   done: PhaseName[];
   arcRef: RefObject<SVGPathElement | null>;
   valueRef: RefObject<HTMLSpanElement | null>;
-  idleRef: RefObject<HTMLSpanElement | null>;
-  loadedRef: RefObject<HTMLSpanElement | null>;
   clockRef: RefObject<HTMLSpanElement | null>;
   chartRef: RefObject<HTMLDivElement | null>;
+  tiles: ReactNode;
   canStop: boolean;
   onStop: () => void;
 }
@@ -41,39 +38,20 @@ export function RunningPanel(props: RunningPanelProps) {
   return (
     <div className="flex flex-1 animate-fade-in flex-col gap-7">
       <PhaseBar phases={props.phases} current={props.current} done={props.done} />
-      <div className="flex flex-wrap items-center justify-center gap-8 sm:justify-start">
-        <div className="w-full max-w-[300px] shrink-0">
-        <Gauge ariaLabel={labels.gauge} width={300} arcRef={props.arcRef}>
-          <div className="absolute inset-x-0 top-[44.8%] flex flex-col items-center leading-[1.05]" aria-live="off">
-            <span ref={props.valueRef} className="num text-[44px] font-light">
-              —
-            </span>
-            <span className="text-[14px] text-text2">{labels.unit}</span>
-          </div>
-        </Gauge>
-        </div>
-        <div className="flex min-w-[180px] flex-1 flex-col gap-[18px]">
-          <span className="text-[18px] uppercase tracking-[0.04em] text-primary-text">{labels.liveLabel}</span>
-          <div>
-            <div className="text-[14px] text-text3">{labels.rttIdle}</div>
-            <div className="text-[24px] text-primary-text">
-              <span ref={props.idleRef} className="num">
+      <div className="flex flex-col items-center gap-3">
+        <span className="text-[18px] uppercase tracking-[0.04em] text-primary-text">{labels.liveLabel}</span>
+        <div className="w-full max-w-[300px]">
+          <Gauge ariaLabel={labels.gauge} width={300} arcRef={props.arcRef}>
+            <div className="absolute inset-x-0 top-[44.8%] flex flex-col items-center leading-[1.05]" aria-live="off">
+              <span ref={props.valueRef} className="num text-[44px] font-light">
                 —
-              </span>{' '}
-              <span className="text-[15px] text-text3">{labels.ms}</span>
+              </span>
+              <span className="text-[14px] text-text2">{labels.unit}</span>
             </div>
-          </div>
-          <div>
-            <div className="text-[14px] text-text3">{labels.rttLoaded}</div>
-            <div className="text-[24px] text-primary-text">
-              <span ref={props.loadedRef} className="num">
-                —
-              </span>{' '}
-              <span className="text-[15px] text-text3">{labels.ms}</span>
-            </div>
-          </div>
+          </Gauge>
         </div>
       </div>
+      {props.tiles}
       <div ref={props.chartRef} role="img" aria-label={labels.chart} className="h-[140px] w-full" />
       <div className="flex flex-wrap gap-6 text-[13px] text-muted">
         <span className="flex items-center gap-2">

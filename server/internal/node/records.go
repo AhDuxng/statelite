@@ -44,6 +44,12 @@ func (sess *Session) records(cfg Config, endReason string) (string, []any) {
 	if sess.udpReport != nil {
 		out = append(out, *sess.udpReport)
 	}
+	for _, r := range sess.hops {
+		out = append(out, r)
+	}
+	if sess.pathStatus != nil {
+		out = append(out, *sess.pathStatus)
+	}
 	for _, r := range sess.phases {
 		out = append(out, r)
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"net/netip"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -168,11 +169,17 @@ type Session struct {
 	udpLastSent  int64
 	udpStatus    *protocol.UDPStatusRecord
 	udpReport    *protocol.UDPReportRecord
+	hops         []protocol.HopRecord
+	pathStatus   *protocol.PathStatusRecord
+	clientAddr   netip.Addr
+	liveJitter   liveJitter
+	pathPrefixes []netip.Prefix
 	pending      *phaseState
 	nextConnID   int
 
 	currentPhase atomic.Pointer[string]
 	lastRttUs    atomic.Int64
+	lastUDPRttUs atomic.Int64
 	metricsCh    chan string
 	udpOffers    chan string
 	udpReports   chan string
@@ -208,6 +215,7 @@ func newSession(parent context.Context, claims *token.Claims, ctrl *websocket.Co
 	}
 	s.t0Wall = time.Now().UTC()
 	s.lastRttUs.Store(-1)
+	s.lastUDPRttUs.Store(-1)
 	empty := ""
 	s.currentPhase.Store(&empty)
 	return s

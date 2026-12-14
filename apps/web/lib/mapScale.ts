@@ -8,17 +8,6 @@ export const metricBreaks: Record<MapMetric, number[]> = {
   rtt: [100, 70, 50, 35],
 };
 
-export function colorFor(metric: MapMetric, value: number | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '#D5DFE2';
-  const breaks = metricBreaks[metric];
-  let index = 0;
-  for (const limit of breaks) {
-    const passed = metric === 'rtt' ? value <= limit : value >= limit;
-    if (passed) index += 1;
-  }
-  return scaleColors[index] ?? scaleColors[0] ?? '#CFEDEF';
-}
-
 export function stepExpression(metric: MapMetric, valueExpression: unknown): unknown[] {
   const breaks = metricBreaks[metric];
   if (metric === 'rtt') {
@@ -31,4 +20,10 @@ export function stepExpression(metric: MapMetric, valueExpression: unknown): unk
   const expression: unknown[] = ['step', valueExpression, scaleColors[0]];
   breaks.forEach((limit, index) => expression.push(limit, scaleColors[index + 1]));
   return expression;
+}
+
+// Heatmap density is a kernel sum clamped to 1 and changes with zoom, so the legend is sparse → dense, without numbers.
+export function heatmapColor(): unknown[] {
+  const stops = scaleColors.flatMap((color, index) => [(index + 1) / scaleColors.length, color]);
+  return ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(207, 237, 239, 0)', ...stops];
 }

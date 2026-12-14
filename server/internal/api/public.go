@@ -42,11 +42,15 @@ func (s *Server) handleConnection(w http.ResponseWriter, r *http.Request) {
 		family = 6
 	}
 	out := map[string]any{
-		"ip": ip.String(), "maskedIp": netclass.MaskIP(ip), "ipFamily": family, "isStarlink": false,
+		"ip": ip.String(), "maskedIp": netclass.MaskIP(ip), "ipFamily": family, "isStarlink": false, "canMeasure": false,
 		"isp": nil, "asn": nil, "netLabel": nil, "pop": nil, "prefix": nil, "country": nil,
 		"browser": nilIfEmpty(strings.TrimSpace(ua.Browser + " " + ua.Major)), "os": nilIfEmpty(ua.OS),
 	}
-	if p := s.table.Load().Lookup(ip); p != nil {
+	table := s.table.Load()
+	if _, ok := table.Classify(ip); ok {
+		out["canMeasure"] = true
+	}
+	if p := table.Lookup(ip); p != nil {
 		label := protocol.NetStarlinkRoaming
 		if p.Country == "VN" {
 			label = protocol.NetStarlinkVN
@@ -95,7 +99,7 @@ func (s *Server) statRows(r *http.Request) ([]store.StatRow, error) {
 	}
 	ctx, cancel := dbCtx(r)
 	defer cancel()
-	rows, err := s.store.StatRows(ctx, now.AddDate(0, 0, -31))
+	rows, err := s.store.StatRows(ctx, aggregate.CompareSince(now, s.location))
 	if err != nil {
 		return nil, err
 	}
@@ -129,8 +133,8 @@ func (s *Server) handleCompare(w http.ResponseWriter, r *http.Request) {
 	metric, _ := aggregate.MetricByName(metricName)
 	value := map[string]*float64{"dl_mbps": v.Result.DlMbpsSteady, "ul_mbps": v.Result.UlMbpsSteady, "rtt_idle_ms": v.Result.RttIdleP50}[metricName]
 	res := aggregate.Compare(rows, aggregate.CompareInput{
-		DeviceID: v.DeviceID, ProvinceCode: v.ProvinceCode, Scope: scope, Metric: metric,
-		LowerIsBetter: metricName == "rtt_idle_ms", Value: value, Now: time.Now(), Location: s.location,
+		DeviceID: v.DeviceID, NetLabel: v.NetLabel, ProvinceCode: v.ProvinceCode, CountryCode: v.CountryCode, GeofeedCountry: v.GeofeedCountry,
+		Scope: scope, Metric: metric, LowerIsBetter: metricName == "rtt_idle_ms", Value: value, Now: time.Now(), Location: s.location,
 	})
 	groups := make([]map[string]any, 0, len(res.Groups))
 	for _, g := range res.Groups {
@@ -141,8 +145,8 @@ func (s *Server) handleCompare(w http.ResponseWriter, r *http.Request) {
 		monthMax = map[string]any{"value": *res.MonthMax, "nSessions": res.MonthMaxN}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"metric": r.URL.Query().Get("metric"), "scope": scope, "scopeUsed": res.ScopeUsed, "provinceCode": v.ProvinceCode,
-		"value": value, "percentile": res.Percentile, "nDevices": res.NDevices, "groups": groups, "monthMax": monthMax, "windowDays": 30,
+		"metric": r.URL.Query().Get("metric"), "scope": scope, "scopeUsed": res.ScopeUsed, "countryCode": nilIfEmpty(res.CountryCode), "provinceCode": v.ProvinceCode,
+		"value": value, "percentile": res.Percentile, "nDevices": res.NDevices, "groups": groups, "monthMax": monthMax, "windowDays": aggregate.CompareWindowDays,
 	})
 }
 

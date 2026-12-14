@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useSpeedUnit } from '@/features/settings/hooks/useSpeedUnit';
-import { formatDateTime, formatMs, formatSpeed } from '@/lib/format';
+import { formatDateTime, formatMs, formatNumber, formatSpeed } from '@/lib/format';
 import { metricBreaks, scaleColors, type MapMetric } from '@/lib/mapScale';
 import { normalizeText, searchEntries } from '@/lib/search';
 import type { Quantiles, WindowKey } from '@/lib/snapshot';
@@ -16,9 +16,9 @@ import { ProvinceList } from './components/ProvinceList';
 import { SearchBox } from './components/SearchBox';
 import { Segmented } from '@/components/ui/Segmented';
 import { useMapData } from './hooks/useMapData';
-import { useMapView, type MapLayerMode } from './hooks/useMapView';
+import { useMapView, type MapLayerMode, type MapMode } from './hooks/useMapView';
 import { vietnamBounds } from './lib/baseStyle';
-import { filterPoints, flattenProvinces, provinceValue, windowKeys } from './lib/mapData';
+import { filterPoints, flattenProvinces, provinceCounts, provinceValue, windowKeys } from './lib/mapData';
 
 type Bbox = [number, number, number, number];
 
@@ -38,6 +38,7 @@ export function MapPanel({ title, initialCountry, initialProvinceCode, initialFo
   const locale = useLocale();
   const { unit } = useSpeedUnit();
   const [country, setCountry] = useState<string | null>(initialCountry);
+  const [mode, setMode] = useState<MapMode>('speed');
   const [metric, setMetric] = useState<MapMetric>('dl');
   const [windowKey, setWindowKey] = useState<WindowKey>('90');
   const [layer, setLayer] = useState<MapLayerMode>(initialProvinceCode ? 'provinces' : 'points');
@@ -60,18 +61,20 @@ export function MapPanel({ title, initialCountry, initialProvinceCode, initialFo
     () => (data.points ? filterPoints(data.points, country, windowDays, loadTime) : null),
     [data.points, country, windowDays],
   );
+  const density = mode === 'density';
   const provinces = useMemo(
     () => (data.provinces ? flattenProvinces(data.provinces, windowKey, metric) : null),
     [data.provinces, windowKey, metric],
   );
 
   const map = useMapView({
+    mode,
     layer,
     metric,
     points,
     provinces,
     focus,
-    sovereignty: { bienDong: t('bienDong') },
+    sovereignty: { bienDong: t('bienDong'), hoangSa: t('hoangSa'), truongSa: t('truongSa'), vietnam: t('vietnam') },
     popupLabels: { dl: t('metricDl'), ul: t('metricUl'), rtt: t('metricRtt'), open: t('popupOpen'), speedUnit, ms: common('ms') },
     formatSpeed: (value) => formatSpeed(value, unit, locale),
     formatMs: (value) => formatMs(value, locale),
@@ -105,14 +108,13 @@ export function MapPanel({ title, initialCountry, initialProvinceCode, initialFo
       : worldOption;
 
   let summaryTitle = currentCountry.name;
-  let summaryDevices = countryStats?.nDevices ?? 0;
   let quantiles: Quantiles | null = countryStats?.[metric] ?? null;
   if (province) {
-    const stats = province.windows[windowKey];
     summaryTitle = name(province);
-    summaryDevices = stats?.nDevices ?? 0;
-    quantiles = stats?.[metric] ?? null;
+    quantiles = province.windows[windowKey]?.[metric] ?? null;
   }
+  const summaryDevices = quantiles?.nDevices ?? (province ? province.windows[windowKey]?.nDevices : countryStats?.nDevices) ?? 0;
+  const areaCounts = province ? provinceCounts(province, windowKey) : { devices: countryStats?.nDevices ?? 0, sessions: countryStats?.nSessions ?? 0 };
   const scaleMax = Math.max(1, quantiles?.p90 ?? 1) * 1.15;
   const position = (value: number) => (value / scaleMax) * 100;
 
@@ -124,11 +126,21 @@ export function MapPanel({ title, initialCountry, initialProvinceCode, initialFo
   }));
 
   const breaks = metricBreaks[metric];
-  const provinceItems = (data.provinces?.features ?? [])
-    .map((feature) => ({ props: feature.properties, value: provinceValue(feature.properties, windowKey, metric) }))
-    .filter((item): item is { props: typeof item.props; value: number } => item.value !== null)
-    .sort((a, b) => (metric === 'rtt' ? a.value - b.value : b.value - a.value))
-    .map((item) => ({ slug: item.props.slug, name: name(item.props), value: `${formatMetric(item.value)} ${metricUnit}` }));
+  const provinceItems = density
+    ? (data.provinces?.features ?? [])
+        .map((feature) => ({ props: feature.properties, ...provinceCounts(feature.properties, windowKey) }))
+        .filter((item) => item.devices > 0)
+        .sort((a, b) => b.devices - a.devices || b.sessions - a.sessions)
+        .map((item) => ({
+          slug: item.props.slug,
+          name: name(item.props),
+          value: `${common('devices', { count: item.devices })} · ${common('sessions', { count: item.sessions })}`,
+        }))
+    : (data.provinces?.features ?? [])
+        .map((feature) => ({ props: feature.properties, value: provinceValue(feature.properties, windowKey, metric) }))
+        .filter((item): item is { props: typeof item.props; value: number } => item.value !== null)
+        .sort((a, b) => (metric === 'rtt' ? a.value - b.value : b.value - a.value))
+        .map((item) => ({ slug: item.props.slug, name: name(item.props), value: `${formatMetric(item.value)} ${metricUnit}` }));
 
   return (
     <>
@@ -163,20 +175,36 @@ export function MapPanel({ title, initialCountry, initialProvinceCode, initialFo
         controls={
           <>
             <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-              <legend className="mb-2 p-0 text-[14px] text-text3">{t('metric')}</legend>
+              <legend className="mb-2 p-0 text-[14px] text-text3">{t('view')}</legend>
               <Segmented
-                label={t('metric')}
-                value={metric}
-                onChange={setMetric}
+                label={t('view')}
+                value={mode}
+                onChange={setMode}
                 stretch
                 size="sm"
                 options={[
-                  { value: 'dl', label: t('metricDl') },
-                  { value: 'ul', label: t('metricUl') },
-                  { value: 'rtt', label: t('metricRtt') },
+                  { value: 'speed', label: t('viewSpeed') },
+                  { value: 'density', label: t('viewDensity') },
                 ]}
               />
             </fieldset>
+            {density ? null : (
+              <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+                <legend className="mb-2 p-0 text-[14px] text-text3">{t('metric')}</legend>
+                <Segmented
+                  label={t('metric')}
+                  value={metric}
+                  onChange={setMetric}
+                  stretch
+                  size="sm"
+                  options={[
+                    { value: 'dl', label: t('metricDl') },
+                    { value: 'ul', label: t('metricUl') },
+                    { value: 'rtt', label: t('metricRtt') },
+                  ]}
+                />
+              </fieldset>
+            )}
             <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
               <legend className="mb-2 p-0 text-[14px] text-text3">{t('period')}</legend>
               <Segmented
@@ -191,24 +219,36 @@ export function MapPanel({ title, initialCountry, initialProvinceCode, initialFo
           </>
         }
         summary={
-          <AreaSummary
-            title={summaryTitle}
-            countText={common('devices', { count: summaryDevices })}
-            medianLabel={`${t('median')} · ${metric === 'dl' ? t('metricDl') : metric === 'ul' ? t('metricUl') : t('metricRtt')}`}
-            medianValue={formatMetric(quantiles?.p50)}
-            unit={metricUnit}
-            emptyText={quantiles ? null : common('notEnoughData')}
-            distribution={
-              quantiles
-                ? {
-                    p10: formatMetric(quantiles.p10),
-                    p50: formatMetric(quantiles.p50),
-                    p90: formatMetric(quantiles.p90),
-                    positions: [position(quantiles.p10), position(quantiles.p50), position(quantiles.p90)],
-                  }
-                : null
-            }
-          />
+          density ? (
+            <AreaSummary
+              title={summaryTitle}
+              countText={common('devices', { count: areaCounts.devices })}
+              medianLabel={t('sessionsLabel')}
+              medianValue={formatNumber(areaCounts.sessions, locale, 0)}
+              unit=""
+              emptyText={areaCounts.devices > 0 ? null : common('notEnoughData')}
+              distribution={null}
+            />
+          ) : (
+            <AreaSummary
+              title={summaryTitle}
+              countText={common('devices', { count: summaryDevices })}
+              medianLabel={`${t('median')} · ${metric === 'dl' ? t('metricDl') : metric === 'ul' ? t('metricUl') : t('metricRtt')}`}
+              medianValue={formatMetric(quantiles?.p50)}
+              unit={metricUnit}
+              emptyText={quantiles ? null : common('notEnoughData')}
+              distribution={
+                quantiles
+                  ? {
+                      p10: formatMetric(quantiles.p10),
+                      p50: formatMetric(quantiles.p50),
+                      p90: formatMetric(quantiles.p90),
+                      positions: [position(quantiles.p10), position(quantiles.p50), position(quantiles.p90)],
+                    }
+                  : null
+              }
+            />
+          )
         }
         search={
           <SearchBox
@@ -237,13 +277,18 @@ export function MapPanel({ title, initialCountry, initialProvinceCode, initialFo
         }
         updatedText={data.meta ? t('updated', { time: formatDateTime(data.meta.computedAt, locale) }) : t('updatedNever')}
         legend={
-          <MapLegend
-            title={`${metric === 'dl' ? t('metricDl') : metric === 'ul' ? t('metricUl') : t('metricRtt')} · ${metricUnit}`}
-            colors={scaleColors}
-            low={formatMetric(breaks[0])}
-            high={formatMetric(breaks[breaks.length - 1])}
-          />
+          density ? (
+            <MapLegend title={t('heatTitle')} colors={scaleColors} low={t('heatLow')} high={t('heatHigh')} gradient note={t('heatNote')} />
+          ) : (
+            <MapLegend
+              title={`${metric === 'dl' ? t('metricDl') : metric === 'ul' ? t('metricUl') : t('metricRtt')} · ${metricUnit}`}
+              colors={scaleColors}
+              low={formatMetric(breaks[0])}
+              high={formatMetric(breaks[breaks.length - 1])}
+            />
+          )
         }
+        layerToggle={!density}
         layer={layer}
         onLayerChange={setLayer}
         onZoomIn={map.zoomIn}

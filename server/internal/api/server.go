@@ -277,12 +277,12 @@ func (s *Server) currentDevice(r *http.Request) (string, bool) {
 	}
 	ctx, cancel := dbCtx(r)
 	defer cancel()
-	hash, err := s.store.DeviceSecretHash(ctx, id)
+	hash, owner, err := s.store.DeviceSecretHash(ctx, id)
 	if err != nil || subtle.ConstantTimeCompare(hash, store.HashSecret(secret)) != 1 {
 		return "", false
 	}
-	_ = s.store.TouchDevice(ctx, id)
-	return id, true
+	_ = s.store.TouchDevice(ctx, owner)
+	return owner, true
 }
 
 func (s *Server) ensureDevice(w http.ResponseWriter, r *http.Request) (string, error) {

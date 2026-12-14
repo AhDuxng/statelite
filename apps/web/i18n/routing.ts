@@ -5,5 +5,3 @@ export const routing = defineRouting({
   defaultLocale: 'vi',
   localePrefix: 'always',
 });
-
-export type AppLocale = (typeof routing.locales)[number];

@@ -13,8 +13,9 @@ import { ResultHeader } from '@/features/result/components/ResultHeader';
 import { InsightsAside } from '@/features/result/InsightsAside';
 import { loadShare } from '@/features/result/loadShare';
 import { flagKeys, provinceName } from '@/features/result/lib/resultView';
-import { CsvLink, DeleteButton, HidePointToggle } from '@/features/result/OwnerActions';
+import { DeleteButton, HidePointToggle } from '@/features/result/OwnerActions';
 import { PendingRefresher } from '@/features/result/PendingRefresher';
+import { ResultExport } from '@/features/result/ResultExport';
 import { ResultMetricsPanel } from '@/features/result/ResultMetricsPanel';
 import { ResultTimeline } from '@/features/result/ResultTimeline';
 import { ShareFeature } from '@/features/result/ShareFeature';
@@ -54,7 +55,7 @@ async function ResultBody({ result, locale }: { result: SessionResult; locale: s
   const common = await getTranslations('common');
   const province = provinceName(result, locale);
   const owner = result.isOwner && result.sessionId ? result.sessionId : null;
-  const join = (parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' · ') || common('dash');
+  const join = (parts: (string | null | undefined)[]) => [...new Set(parts.filter(Boolean))].join(' · ') || common('dash');
   const m = result.metrics;
 
   const subtitle = t('subtitle', {
@@ -110,14 +111,14 @@ async function ResultBody({ result, locale }: { result: SessionResult; locale: s
         subtitle={subtitle}
         actions={
           <>
-            {owner ? <CsvLink sessionId={owner} /> : null}
+            <ResultExport result={result} subtitle={subtitle} info={info} notices={notices} />
             {owner ? <CompareFeature sessionId={owner} provinceName={province} variant="button" /> : null}
             <ShareFeature shareId={result.shareId} />
             <AgainLink />
           </>
         }
       />
-      <ResultMetricsPanel metrics={m} />
+      <ResultMetricsPanel metrics={m} pop={result.pop ?? null} server={join([result.nodeName, result.nodeCity])} />
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-12">
         <div className="flex min-w-0 flex-col gap-10">
           <ResultTimeline series={result.series ?? null} />
@@ -134,7 +135,7 @@ async function ResultBody({ result, locale }: { result: SessionResult; locale: s
               <DeleteButton sessionId={owner} />
             </div>
           ) : null}
-          <img src="/illustrations/devices.svg" alt={t('devicesAlt')} width={320} height={220} className="hidden h-auto w-full rounded-2xl lg:block" />
+          <img src="/illustrations/devices.svg" alt={t('devicesAlt')} loading="lazy" width={320} height={220} className="hidden h-auto w-full rounded-2xl lg:block" />
         </aside>
       </div>
     </main>

@@ -5,7 +5,7 @@ import "time"
 const (
 	Version     = 1
 	SpoolFormat = 1
-	CalcVersion = 3
+	CalcVersion = 4
 )
 
 type Params struct {
@@ -27,6 +27,8 @@ type Params struct {
 	StreamDurationMs int `json:"streamDurationMs" yaml:"streamDurationMs"`
 	UDPIntervalMs    int `json:"udpIntervalMs" yaml:"udpIntervalMs"`
 	UDPTimeoutMs     int `json:"udpTimeoutMs" yaml:"udpTimeoutMs"`
+	PathRounds       int `json:"pathRounds" yaml:"pathRounds"`
+	PathMaxTtl       int `json:"pathMaxTtl" yaml:"pathMaxTtl"`
 }
 
 func DefaultParams() Params {
@@ -36,7 +38,7 @@ func DefaultParams() Params {
 		GapMs: 1000, SteadySkipMs: 3000, SampleIntervalMs: 100,
 		MsgSizeInitial: 8192, MsgSizeMax: 1048576, UlBufferedMax: 4194304,
 		ConnectTimeoutMs: 10000, BrowseRuns: 3, StreamDurationMs: 15000,
-		UDPIntervalMs: 5, UDPTimeoutMs: 3000,
+		UDPIntervalMs: 5, UDPTimeoutMs: 3000, PathRounds: 5, PathMaxTtl: 20,
 	}
 }
 

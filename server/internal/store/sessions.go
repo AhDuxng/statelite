@@ -149,6 +149,7 @@ type SessionView struct {
 	Client          json.RawMessage
 	EngineVersion   string
 	HidePoint       bool
+	Pop             *string
 	Result          *ResultRow
 }
 
@@ -184,6 +185,8 @@ type ResultRow struct {
 	LossUlPct          *float64
 	LossDownPct        *float64
 	LossUpPct          *float64
+	PopRttMs           *float64
+	AccessRttMs        *float64
 	TCPEfficiencyPctDl *float64
 	DlStreamsUsed      *int
 	UlStreamsUsed      *int
@@ -205,7 +208,7 @@ const resultColumns = `r.calc_version, r.cc_algo, r.is_full_test, r.flags,
 	r.jitter_ms, r.pdv_ms, r.probe_loss_pct, r.tcp_efficiency_pct_dl, r.dl_streams_used, r.ul_streams_used,
 	r.browse_ms_median, r.stream_startup_ms, r.stream_stalls, r.stream_stall_ms, r.stream_max_level,
 	r.stream_native_hls, r.data_used_mb,
-	r.loss_idle_pct, r.loss_dl_pct, r.loss_ul_pct, r.loss_down_pct, r.loss_up_pct`
+	r.loss_idle_pct, r.loss_dl_pct, r.loss_ul_pct, r.loss_down_pct, r.loss_up_pct, r.pop_rtt_ms, r.access_rtt_ms`
 
 func (r *ResultRow) scanTargets() []any {
 	return []any{&r.CalcVersion, &r.CcAlgo, &r.IsFullTest, &r.Flags,
@@ -216,14 +219,14 @@ func (r *ResultRow) scanTargets() []any {
 		&r.JitterMs, &r.PdvMs, &r.ProbeLossPct, &r.TCPEfficiencyPctDl, &r.DlStreamsUsed, &r.UlStreamsUsed,
 		&r.BrowseMsMedian, &r.StreamStartupMs, &r.StreamStalls, &r.StreamStallMs, &r.StreamMaxLevel,
 		&r.StreamNativeHls, &r.DataUsedMb,
-		&r.LossIdlePct, &r.LossDlPct, &r.LossUlPct, &r.LossDownPct, &r.LossUpPct}
+		&r.LossIdlePct, &r.LossDlPct, &r.LossUlPct, &r.LossDownPct, &r.LossUpPct, &r.PopRttMs, &r.AccessRttMs}
 }
 
 const viewQuery = `
 	SELECT s.id, s.device_id, s.share_id, s.status::text, s.created_at, s.node_id, n.name, n.city, s.mode, s.net_label::text,
 		s.province_code, p.name_vi, p.name_en, s.country_code, s.geofeed_country,
 		ST_Y(s.location::geometry), ST_X(s.location::geometry), s.loc_accuracy_m, s.loc_source::text,
-		s.connection_type, s.purchase_channel, s.client, s.engine_version, s.hide_point,
+		s.connection_type, s.purchase_channel, s.client, s.engine_version, s.hide_point, s.pop,
 		r.session_id IS NOT NULL, ` + resultColumns + `, coalesce(r.series, 'null'::jsonb)
 	FROM session s
 	JOIN node n ON n.id = s.node_id
@@ -237,7 +240,7 @@ func scanView(row pgx.Row, withSeries bool) (*SessionView, error) {
 	res := &ResultRow{}
 	targets := []any{&v.ID, &v.DeviceID, &v.ShareID, &v.Status, &v.CreatedAt, &v.NodeID, &v.NodeName, &v.NodeCity, &v.Mode, &v.NetLabel,
 		&v.ProvinceCode, &v.ProvinceNameVi, &v.ProvinceNameEn, &v.CountryCode, &v.GeofeedCountry,
-		&v.Lat, &v.Lon, &v.LocAccuracyM, &v.LocSource, &v.ConnectionType, &v.PurchaseChannel, &v.Client, &v.EngineVersion, &v.HidePoint,
+		&v.Lat, &v.Lon, &v.LocAccuracyM, &v.LocSource, &v.ConnectionType, &v.PurchaseChannel, &v.Client, &v.EngineVersion, &v.HidePoint, &v.Pop,
 		&hasResult}
 	nullRes := nullableResult{}
 	targets = append(targets, nullRes.targets()...)

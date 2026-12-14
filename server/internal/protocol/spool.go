@@ -85,6 +85,22 @@ type UDPReportRecord struct {
 	Received string `json:"received"`
 }
 
+type HopRecord struct {
+	Type     string `json:"type"`
+	TTL      int    `json:"ttl"`
+	Round    int    `json:"round"`
+	TSent    int64  `json:"tSent"`
+	TRecv    *int64 `json:"tRecv"`
+	Reply    string `json:"reply"`
+	Starlink bool   `json:"starlink"`
+}
+
+type PathStatusRecord struct {
+	Type   string `json:"type"`
+	Status string `json:"status"`
+	T      int64  `json:"t"`
+}
+
 type PhaseRecord struct {
 	Type   string `json:"type"`
 	Name   string `json:"name"`
@@ -129,6 +145,8 @@ type Spool struct {
 	UDPProbes    []UDPProbeRecord
 	UDPStatus    *UDPStatusRecord
 	UDPReport    *UDPReportRecord
+	Hops         []HopRecord
+	PathStatus   *PathStatusRecord
 	Phases       []PhaseRecord
 	HTTP         []HTTPRecord
 	Client       []ClientRecord
@@ -211,6 +229,11 @@ func (s *Spool) add(kind string, raw []byte) error {
 	case "udp_report":
 		s.UDPReport = &UDPReportRecord{}
 		return json.Unmarshal(raw, s.UDPReport)
+	case "hop":
+		return appendRecord(raw, &s.Hops)
+	case "path_status":
+		s.PathStatus = &PathStatusRecord{}
+		return json.Unmarshal(raw, s.PathStatus)
 	case "phase":
 		return appendRecord(raw, &s.Phases)
 	case "http":

@@ -1,9 +1,11 @@
-import type { Feature, FeatureCollection, MultiPolygon, Point, Polygon } from 'geojson';
+import type { FeatureCollection, MultiPolygon, Point, Polygon } from 'geojson';
 
 export interface Quantiles {
   p10: number;
   p50: number;
   p90: number;
+  nDevices: number;
+  nSessions: number;
 }
 
 export interface WindowStats {
@@ -26,7 +28,6 @@ export interface ProvinceProps {
   windows: Partial<Record<WindowKey, WindowStats>>;
 }
 
-export type ProvinceFeature = Feature<Polygon | MultiPolygon, ProvinceProps>;
 export type ProvinceCollection = FeatureCollection<Polygon | MultiPolygon, ProvinceProps>;
 
 export interface PointProps {
@@ -38,6 +39,8 @@ export interface PointProps {
   rtt: number | null;
   c: string;
   p: string | null;
+  pop?: number | null;
+  acc?: number | null;
 }
 
 export type PointCollection = FeatureCollection<Point, PointProps>;
@@ -67,10 +70,3 @@ export interface SnapshotMeta {
   nPoints: number;
 }
 
-export function emptyProvinces(): ProvinceCollection {
-  return { type: 'FeatureCollection', features: [] };
-}
-
-export function emptyPoints(): PointCollection {
-  return { type: 'FeatureCollection', features: [] };
-}

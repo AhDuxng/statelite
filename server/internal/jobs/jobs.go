@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"time"
 
@@ -79,6 +80,7 @@ func (w *ComputeResultWorker) Work(ctx context.Context, job *river.Job[ComputeRe
 	}
 	start := time.Now()
 	result := compute.Compute(sp)
+	dropInvalidStreamQoE(&result)
 	if err := w.deps.Store.SaveResult(ctx, sid, result); err != nil {
 		return fmt.Errorf("save result %s: %w", sid, err)
 	}
@@ -89,6 +91,21 @@ func (w *ComputeResultWorker) Work(ctx context.Context, job *river.Job[ComputeRe
 		}
 	}
 	return nil
+}
+
+// dropInvalidStreamQoE discards client-reported stream values that are negative or outside their columns: a stall
+// count above smallint fails the insert and leaves the session uncomputed; a value above real is stored as Infinity.
+func dropInvalidStreamQoE(r *compute.Result) {
+	invalid := func(v *float64) bool { return v != nil && (*v < 0 || *v > math.MaxFloat32) }
+	if invalid(r.StreamStartupMs) {
+		r.StreamStartupMs = nil
+	}
+	if invalid(r.StreamStallMs) {
+		r.StreamStallMs = nil
+	}
+	if r.StreamStalls != nil && (*r.StreamStalls < 0 || *r.StreamStalls > math.MaxInt16) {
+		r.StreamStalls = nil
+	}
 }
 
 type AggregateWorker struct {

@@ -37,4 +37,5 @@ ENTRYPOINT ["stl-worker"]
 # The node runs as root so it can read the certbot private key mounted read-only; it binds an unprivileged port.
 FROM base AS node
 COPY --from=build /out/node /usr/local/bin/stl-node
+COPY config/starlink-as14593.txt /etc/statelite/starlink-as14593.txt
 ENTRYPOINT ["stl-node"]

@@ -389,6 +389,8 @@ components:
         lossUlPct: { type: [number, "null"], description: "Same during the upload phase" }
         lossDownPct: { type: [number, "null"], description: "RFC 7680 one-way loss node to browser, all UDP probes" }
         lossUpPct: { type: [number, "null"], description: "RFC 7680 one-way loss browser to node, probes the browser received" }
+        popRttMs: { type: [number, "null"], description: "Min RTT node to the deepest AS14593 router answering a TTL-limited probe (terrestrial segment)" }
+        accessRttMs: { type: [number, "null"], description: "rttIdleMin minus popRttMs: device to Starlink PoP through LAN, dish and satellite" }
         tcpEfficiencyPctDl: { type: [number, "null"] }
         dlStreamsUsed: { type: [integer, "null"] }
         ulStreamsUsed: { type: [integer, "null"] }
@@ -422,6 +424,7 @@ components:
         nodeCity: { type: [string, "null"] }
         mode: { $ref: "#/components/schemas/TestMode" }
         netLabel: { type: string }
+        pop: { type: [string, "null"], description: "Starlink PoP code from the geofeed, e.g. sgnnvnm1" }
         provinceCode: { type: [string, "null"] }
         provinceNameVi: { type: [string, "null"] }
         provinceNameEn: { type: [string, "null"] }
@@ -455,7 +458,8 @@ components:
       properties:
         metric: { type: string, enum: [dl, ul, rtt] }
         scope: { type: string, enum: [province, vn] }
-        scopeUsed: { type: string, enum: [province, vn], description: "vn when the province has < 5 devices" }
+        scopeUsed: { type: string, enum: [province, vn, country], description: "vn when the province has < 5 devices; country for a session located or connected outside Vietnam, compared only within countryCode (F42d)" }
+        countryCode: { type: [string, "null"], description: "ISO alpha-2 of the country compared within; null when the session's location and geofeed countries differ, so nothing is compared" }
         provinceCode: { type: [string, "null"] }
         value: { type: [number, "null"] }
         percentile: { type: [number, "null"], description: "0–100, share of other devices this session beats" }
@@ -514,12 +518,13 @@ components:
         sessions: { type: integer }
     Connection:
       type: object
-      required: [ip, maskedIp, ipFamily, isStarlink]
+      required: [ip, maskedIp, ipFamily, isStarlink, canMeasure]
       properties:
         ip: { type: string }
         maskedIp: { type: string }
         ipFamily: { type: integer, enum: [4, 6] }
         isStarlink: { type: boolean }
+        canMeasure: { type: boolean, description: "True when POST /v1/sessions would accept this address (Starlink geofeed or test allowlist)" }
         isp: { type: [string, "null"] }
         asn: { type: [integer, "null"] }
         netLabel: { type: [string, "null"] }

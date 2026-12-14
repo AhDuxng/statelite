@@ -430,6 +430,10 @@ export interface components {
             lossDownPct?: number | null;
             /** @description RFC 7680 one-way loss browser to node, probes the browser received */
             lossUpPct?: number | null;
+            /** @description Min RTT node to the deepest AS14593 router answering a TTL-limited probe (terrestrial segment) */
+            popRttMs?: number | null;
+            /** @description rttIdleMin minus popRttMs: device to Starlink PoP through LAN, dish and satellite */
+            accessRttMs?: number | null;
             tcpEfficiencyPctDl?: number | null;
             dlStreamsUsed?: number | null;
             ulStreamsUsed?: number | null;
@@ -462,6 +466,8 @@ export interface components {
             nodeCity?: string | null;
             mode: components["schemas"]["TestMode"];
             netLabel: string;
+            /** @description Starlink PoP code from the geofeed, e.g. sgnnvnm1 */
+            pop?: string | null;
             provinceCode?: string | null;
             provinceNameVi?: string | null;
             provinceNameEn?: string | null;
@@ -495,10 +501,12 @@ export interface components {
             /** @enum {string} */
             scope: "province" | "vn";
             /**
-             * @description vn when the province has < 5 devices
+             * @description vn when the province has < 5 devices; country for a session located or connected outside Vietnam, compared only within countryCode (F42d)
              * @enum {string}
              */
-            scopeUsed: "province" | "vn";
+            scopeUsed: "province" | "vn" | "country";
+            /** @description ISO alpha-2 of the country compared within; null when the session's location and geofeed countries differ, so nothing is compared */
+            countryCode?: string | null;
             provinceCode?: string | null;
             value: number | null;
             /** @description 0–100, share of other devices this session beats */
@@ -555,6 +563,8 @@ export interface components {
             /** @enum {integer} */
             ipFamily: 4 | 6;
             isStarlink: boolean;
+            /** @description True when POST /v1/sessions would accept this address (Starlink geofeed or test allowlist) */
+            canMeasure: boolean;
             isp?: string | null;
             asn?: number | null;
             netLabel?: string | null;

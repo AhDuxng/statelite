@@ -28,7 +28,7 @@ function NodeMapContainer({ nodes, activeId }: { nodes: ApiNode[]; activeId: str
       ? [{ id: node.id, lat: node.lat, lon: node.lon, label: node.name, active: node.id === activeId }]
       : [],
   );
-  const mapRef = useMarkerMap(true, markers, { bienDong: mapT('bienDong') });
+  const mapRef = useMarkerMap(true, markers, { bienDong: mapT('bienDong'), hoangSa: mapT('hoangSa'), truongSa: mapT('truongSa'), vietnam: mapT('vietnam') });
   return <NodeMap mapRef={mapRef} label={t('mapAria')} />;
 }
 

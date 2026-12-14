@@ -4,7 +4,6 @@ type Schemas = components['schemas'];
 
 export type ApiNode = Schemas['Node'];
 export type NodeList = Schemas['NodeList'];
-export type TestModeApi = Schemas['TestMode'];
 export type CreateSessionRequest = Schemas['CreateSessionRequest'];
 export type CreateSessionResponse = Schemas['CreateSessionResponse'];
 export type SessionContext = Schemas['SessionContext'];

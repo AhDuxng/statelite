@@ -67,17 +67,16 @@ func (s *Server) handleData(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dc := &dataConn{role: dir, stream: stream, ws: ws, tcp: tcpConn, cc: cc, tOpen: sess.now()}
-	sess.addConn(dc)
-	sess.sampleOne(dc)
 	ps.wg.Add(1)
 	defer ps.wg.Done()
 	select {
 	case ps.arrived <- dc:
 	default:
 		ws.Close(websocket.StatusPolicyViolation, "too many streams")
-		dc.finish(sess)
 		return
 	}
+	sess.addConn(dc)
+	sess.sampleOne(dc)
 	select {
 	case <-ps.started:
 	case <-ps.done:
