@@ -31,7 +31,7 @@ const text: ResultExportText = {
   infoTitle: 'Info',
   noticesTitle: 'Notes',
   columns: { metric: 'Metric', value: 'Value', unit: 'Unit' },
-  dash: '—',
+  dash: '-',
   metricLabel: (key) => `label:${key}`,
   unitLabel: (unit) => (unit === 'count' || unit === 'text' ? '' : unit),
   info: [{ key: 'Server', value: 'Singapore' }],

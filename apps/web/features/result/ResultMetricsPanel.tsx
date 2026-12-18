@@ -25,7 +25,7 @@ export function ResultMetricsPanel({ metrics, pop, server }: { metrics: Metrics;
   const access = metrics.accessRttMs;
   const ground = metrics.popRttMs;
   const city = popCity(pop);
-  const popSub = [pop, city ? pathT(`popCities.${city}`) : null].filter(Boolean).join(' · ') || pathT('popSub');
+  const popSub = [pop, city ? pathT(`popCities.${city}`) : null].filter(Boolean).join(' - ') || pathT('popSub');
   const shares = access != null && ground != null ? latencyShares(access, ground) : null;
   const path =
     access != null && ground != null && shares ? (

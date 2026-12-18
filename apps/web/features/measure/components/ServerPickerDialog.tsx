@@ -79,7 +79,7 @@ export function ServerPickerDialog(props: ServerPickerDialogProps) {
                   >
                     <span className="flex flex-col items-start text-left leading-[1.3]">
                       <span className="text-[16px] text-primary-text">{node.name}</span>
-                      <span className="text-[13px] text-muted">{[node.id, node.city].filter(Boolean).join(' · ')}</span>
+                      <span className="text-[13px] text-muted">{[node.id, node.city].filter(Boolean).join(' - ')}</span>
                     </span>
                     <span className="flex flex-col items-end leading-[1.3]">
                       <span className="num text-[16px] text-primary-text">{props.rttText(node.id)}</span>

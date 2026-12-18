@@ -22,7 +22,7 @@ export function stepExpression(metric: MapMetric, valueExpression: unknown): unk
   return expression;
 }
 
-// Heatmap density is a kernel sum clamped to 1 and changes with zoom, so the legend is sparse → dense, without numbers.
+// Heatmap density is a kernel sum clamped to 1 and changes with zoom, so the legend is sparse -> dense, without numbers.
 export function heatmapColor(): unknown[] {
   const stops = scaleColors.flatMap((color, index) => [(index + 1) / scaleColors.length, color]);
   return ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(207, 237, 239, 0)', ...stops];

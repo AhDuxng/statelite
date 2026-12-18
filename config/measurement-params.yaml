@@ -20,4 +20,4 @@ streamDurationMs: 15000
 udpIntervalMs: 5       # probe UDP 5 ms một gói: pha rảnh 6 s cho khoảng 1.200 mẫu, đủ ≥ 1.001 để phân vị 99,9 của PDV không trùng giá trị lớn nhất (RFC 5481)
 udpTimeoutMs: 3000     # Tmax của RFC 6673: gói về muộn hơn tính là mất; Cloudflare chờ 3 s trong ví dụ cấu hình
 pathRounds: 5          # số vòng traceroute (ICMP, giữ checksum kiểu Paris) từ node tới IP công khai trong pha rảnh; 0 là tắt
-pathMaxTtl: 20         # TTL tối đa mỗi vòng; router PoP Starlink VN ở hop 8–9 khi đo từ Singapore (10/12/2026)
+pathMaxTtl: 20         # TTL tối đa mỗi vòng; router PoP Starlink VN ở hop 8-9 khi đo từ Singapore (10/12/2026)

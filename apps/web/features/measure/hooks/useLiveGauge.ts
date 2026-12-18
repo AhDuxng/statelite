@@ -17,7 +17,7 @@ export function useLiveGauge(store: LiveStore, unit: SpeedUnit, locale: string) 
       if (arcRef.current) arcRef.current.setAttribute('d', arcPath(gaugeStartDeg, valueToAngle(mbps)));
       if (valueRef.current) {
         const value = convertSpeed(mbps, unit);
-        valueRef.current.textContent = latest.mbps === null ? '—' : formatNumber(value, locale, speedDigits(value));
+        valueRef.current.textContent = latest.mbps === null ? '-' : formatNumber(value, locale, speedDigits(value));
       }
       if (clockRef.current) clockRef.current.textContent = formatClock(latest.elapsedS);
     }

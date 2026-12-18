@@ -17,7 +17,7 @@ export function ConnectionInfoPanel({ open, onOpenChange, serverLabel, locationL
   const info = useConnectionInfo();
   const data = info.data;
   const dash = common('dash');
-  const device = data ? [data.browser, data.os].filter(Boolean).join(' · ') : '';
+  const device = data ? [data.browser, data.os].filter(Boolean).join(' - ') : '';
   const rows: ConnectionRow[] = data
     ? [
         { key: 'provider', label: t('provider'), value: data.isp ?? (data.isStarlink ? t('starlink') : common('unknown')) },

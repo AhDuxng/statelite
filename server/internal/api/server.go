@@ -30,21 +30,25 @@ import (
 )
 
 type Config struct {
-	AppOrigin         string
-	CookieSecure      bool
-	TrustedProxies    []netip.Prefix
-	Allowlist         []netip.Prefix
-	DefaultNodeRegion string
-	HeartbeatWindow   time.Duration
-	RateDevicePerHour int
-	RateIPPerHour     int
-	AllowHidePoint    bool
-	FeatureInterpret  bool
-	EngineVersion     string
-	EstimateDlMbps    float64
-	EstimateUlMbps    float64
-	NodeScheme        string
-	RefTargets        []RefTarget
+	AppOrigin          string
+	CookieSecure       bool
+	TrustedProxies     []netip.Prefix
+	Allowlist          []netip.Prefix
+	DefaultNodeRegion  string
+	HeartbeatWindow    time.Duration
+	RateDevicePerHour  int
+	RateIPPerHour      int
+	AllowHidePoint     bool
+	FeatureInterpret   bool
+	EngineVersion      string
+	EstimateDlMbps     float64
+	EstimateUlMbps     float64
+	NodeScheme         string
+	RefTargets         []RefTarget
+	GoogleClientID     string
+	GoogleClientSecret string
+	AdminEmails        []string
+	DevLogin           bool
 }
 
 type Server struct {
@@ -58,10 +62,14 @@ type Server struct {
 	table      atomic.Pointer[netclass.Table]
 	location   *time.Location
 
-	sessionDevice *ratelimit.Limiter
-	sessionIP     *ratelimit.Limiter
-	connectionIP  *ratelimit.Limiter
-	csvDevice     *ratelimit.Limiter
+	sessionDevice  *ratelimit.Limiter
+	sessionIP      *ratelimit.Limiter
+	connectionIP   *ratelimit.Limiter
+	csvDevice      *ratelimit.Limiter
+	csvIP          *ratelimit.Limiter
+	threadAccount  *ratelimit.Limiter
+	commentAccount *ratelimit.Limiter
+	reportAccount  *ratelimit.Limiter
 
 	compareMu    sync.Mutex
 	compareRows  []store.StatRow
@@ -75,10 +83,14 @@ func NewServer(cfg Config, st *store.Store, signer *token.Signer, params protoco
 	}
 	s := &Server{
 		cfg: cfg, store: st, signer: signer, params: params, thresholds: thresholds, river: riverClient, logger: logger, location: loc,
-		sessionDevice: ratelimit.New(cfg.RateDevicePerHour, time.Hour),
-		sessionIP:     ratelimit.New(cfg.RateIPPerHour, time.Hour),
-		connectionIP:  ratelimit.New(30, time.Minute),
-		csvDevice:     ratelimit.New(30, time.Hour),
+		sessionDevice:  ratelimit.New(cfg.RateDevicePerHour, time.Hour),
+		sessionIP:      ratelimit.New(cfg.RateIPPerHour, time.Hour),
+		connectionIP:   ratelimit.New(30, time.Minute),
+		csvDevice:      ratelimit.New(30, time.Hour),
+		csvIP:          ratelimit.New(60, time.Hour),
+		threadAccount:  ratelimit.New(10, 24*time.Hour),
+		commentAccount: ratelimit.New(60, time.Hour),
+		reportAccount:  ratelimit.New(20, 24*time.Hour),
 	}
 	s.table.Store(netclass.NewTable(0, nil, cfg.Allowlist))
 	return s
@@ -139,6 +151,33 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/methodology", s.handleMethodology)
 	mux.HandleFunc("GET /v1/reports", s.handleReports)
 	mux.HandleFunc("GET /v1/reports/{period}", s.handleReport)
+
+	mux.HandleFunc("GET /v1/auth/me", s.handleAuthMe)
+	mux.HandleFunc("DELETE /v1/auth/me", s.handleDeleteAccount)
+	mux.HandleFunc("POST /v1/auth/logout", s.handleLogout)
+	mux.HandleFunc("POST /v1/auth/dev-login", s.handleDevLogin)
+	mux.HandleFunc("GET /v1/auth/google/start", s.handleGoogleStart)
+	mux.HandleFunc("GET /v1/auth/google/callback", s.handleGoogleCallback)
+
+	mux.HandleFunc("GET /v1/threads", s.handleListThreads)
+	mux.HandleFunc("GET /v1/threads.csv", s.handleThreadsCSV)
+	mux.HandleFunc("POST /v1/threads", s.handleCreateThread)
+	mux.HandleFunc("GET /v1/threads/{id}", s.handleGetThread)
+	mux.HandleFunc("PATCH /v1/threads/{id}", s.handleUpdateThread)
+	mux.HandleFunc("DELETE /v1/threads/{id}", s.handleDeleteThread)
+	mux.HandleFunc("GET /v1/threads/{id}/samples.csv", s.handleThreadSamplesCSV)
+	mux.HandleFunc("POST /v1/threads/{id}/comments", s.handleCreateComment)
+	mux.HandleFunc("PATCH /v1/comments/{id}", s.handleUpdateComment)
+	mux.HandleFunc("DELETE /v1/comments/{id}", s.handleDeleteComment)
+	mux.HandleFunc("POST /v1/abuse-reports", s.handleCreateReport)
+
+	mux.HandleFunc("GET /v1/admin/stats", s.handleAdminStats)
+	mux.HandleFunc("GET /v1/admin/abuse-reports", s.handleAdminReports)
+	mux.HandleFunc("POST /v1/admin/abuse-reports/{id}/resolve", s.handleAdminResolveReport)
+	mux.HandleFunc("GET /v1/admin/threads", s.handleAdminThreads)
+	mux.HandleFunc("GET /v1/admin/comments", s.handleAdminComments)
+	mux.HandleFunc("GET /v1/admin/accounts", s.handleAdminAccounts)
+	mux.HandleFunc("PATCH /v1/admin/accounts/{id}", s.handleAdminUpdateAccount)
 
 	mux.HandleFunc("PUT /internal/v1/sessions/{sid}/raw", s.handleIngest)
 	mux.HandleFunc("POST /internal/v1/nodes/{nid}/heartbeat", s.handleHeartbeat)
@@ -206,6 +245,11 @@ func (s *Server) writeError(w http.ResponseWriter, r *http.Request, status int, 
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{"code": code, "message": message, "requestId": requestID(r)}})
+}
+
+func (s *Server) internalError(w http.ResponseWriter, r *http.Request, err error) {
+	s.logger.Error("internal error", "requestId", requestID(r), "path", r.URL.Path, "err", err)
+	s.writeError(w, r, http.StatusInternalServerError, "internal", "internal error")
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

@@ -276,6 +276,318 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAuthMe"];
+        put?: never;
+        post?: never;
+        /** @description Deletes the account. Its threads and comments stay, shown as written by a deleted account. */
+        delete: operations["deleteAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/dev-login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Local development only. Signs in as the given email without Google; answers 404 unless the API runs with AUTH_DEV_LOGIN=true, which it refuses on an https origin. */
+        post: operations["devLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/google/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Redirects to Google (OpenID Connect, PKCE). After sign-in Google returns to /v1/auth/google/callback, which redirects to returnTo, adding `authError` on failure. */
+        get: operations["googleStart"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/google/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["googleCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listThreads"];
+        put?: never;
+        /** @description Opens the thread of one measurement. Needs a signed-in account and the device cookie that owns the session. */
+        post: operations["createThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/threads.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The filtered list (up to 5000 rows) with each result's metrics, for research. No author emails. */
+        get: operations["threadsCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/threads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getThread"];
+        put?: never;
+        post?: never;
+        delete: operations["deleteThread"];
+        options?: never;
+        head?: never;
+        /** @description The author edits title, body, labels, status and anonymity; an admin may also lock or hide. */
+        patch: operations["updateThread"];
+        trace?: never;
+    };
+    "/v1/threads/{id}/samples.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The 100 ms sample grid of the thread's measurement, public because the author published it (no location in this file). */
+        get: operations["threadSamplesCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/threads/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/comments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteComment"];
+        options?: never;
+        head?: never;
+        /** @description The author edits body and anonymity; an admin may hide. */
+        patch: operations["updateComment"];
+        trace?: never;
+    };
+    "/v1/abuse-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reportContent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/abuse-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/abuse-reports/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adminResolveReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminThreads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminComments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["adminUpdateAccount"];
+        trace?: never;
+    };
     "/internal/v1/sessions/{sid}/raw": {
         parameters: {
             query?: never;
@@ -315,7 +627,7 @@ export interface components {
         Error: {
             error: {
                 /** @enum {string} */
-                code: "invalid_request" | "device_required" | "node_unauthorized" | "forbidden" | "not_starlink" | "not_found" | "pin_country_mismatch" | "raw_conflict" | "invalid_spool" | "rate_limited" | "node_busy" | "maintenance" | "internal";
+                code: "invalid_request" | "device_required" | "node_unauthorized" | "forbidden" | "not_starlink" | "not_found" | "pin_country_mismatch" | "raw_conflict" | "invalid_spool" | "rate_limited" | "node_busy" | "maintenance" | "internal" | "auth_required" | "account_banned" | "thread_exists" | "thread_locked" | "session_not_eligible";
                 message: string;
                 requestId: string;
             };
@@ -487,6 +799,8 @@ export interface components {
             isOwner: boolean;
             hidePoint?: boolean;
             allowHidePoint?: boolean;
+            /** @description Discussion thread about this result, if any */
+            threadId?: number | null;
         };
         CompareGroup: {
             /** @enum {string} */
@@ -509,7 +823,7 @@ export interface components {
             countryCode?: string | null;
             provinceCode?: string | null;
             value: number | null;
-            /** @description 0–100, share of other devices this session beats */
+            /** @description 0-100, share of other devices this session beats */
             percentile?: number | null;
             nDevices: number;
             groups: components["schemas"]["CompareGroup"][];
@@ -644,6 +958,225 @@ export interface components {
                 addr: string;
             }[];
         };
+        Account: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            isAdmin: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AuthState: {
+            account: components["schemas"]["Account"] | null;
+            providers: {
+                /** @description Google sign-in is configured; it is the only sign-in method */
+                google: boolean;
+                /** @description Development sign-in by email is on (local only) */
+                dev: boolean;
+            };
+        };
+        AuthSignedIn: {
+            account: components["schemas"]["Account"];
+        };
+        /** @enum {string} */
+        ThreadLabel: "slow_speed" | "high_latency" | "dropouts" | "obstruction" | "weather" | "setup" | "question" | "research";
+        Author: {
+            /** @description Null when the author chose anonymous or deleted the account */
+            email: string | null;
+            anonymous: boolean;
+            deleted: boolean;
+        };
+        ThreadResult: {
+            shareId: string;
+            /** Format: date-time */
+            testedAt: string;
+            provinceCode?: string | null;
+            provinceNameVi?: string | null;
+            provinceNameEn?: string | null;
+            countryCode?: string | null;
+            nodeId: string;
+            nodeName: string;
+            pop?: string | null;
+            dlMbps?: number | null;
+            ulMbps?: number | null;
+            rttIdleMs?: number | null;
+            rttLoadedDlMs?: number | null;
+            rttLoadedUlMs?: number | null;
+            jitterMs?: number | null;
+            pdvMs?: number | null;
+            lossIdlePct?: number | null;
+            popRttMs?: number | null;
+            accessRttMs?: number | null;
+            flags: string[];
+            calcVersion?: number | null;
+        };
+        ThreadSummary: {
+            id: number;
+            title: string;
+            /** @description Only in ThreadDetail */
+            body?: string;
+            labels: components["schemas"]["ThreadLabel"][];
+            /** @enum {string} */
+            status: "open" | "closed";
+            locked: boolean;
+            hidden: boolean;
+            author: components["schemas"]["Author"];
+            mine: boolean;
+            commentCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            lastActivityAt: string;
+            result: components["schemas"]["ThreadResult"];
+            /** @description Admin list only */
+            authorEmail?: string | null;
+        };
+        ThreadPage: {
+            items: components["schemas"]["ThreadSummary"][];
+            page: number;
+            pageSize: number;
+            total: number;
+            openCount: number;
+            closedCount: number;
+        };
+        Comment: {
+            id: number;
+            body: string;
+            author: components["schemas"]["Author"];
+            mine: boolean;
+            hidden: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            editedAt: string | null;
+            /** @description Admin list only */
+            threadId?: number;
+            /** @description Admin list only */
+            threadTitle?: string;
+            /** @description Admin list only */
+            authorEmail?: string | null;
+        };
+        ThreadDetail: {
+            thread: components["schemas"]["ThreadSummary"];
+            result: components["schemas"]["SessionResult"] | null;
+            comments: components["schemas"]["Comment"][];
+            viewer: {
+                signedIn: boolean;
+                canComment: boolean;
+                canEdit: boolean;
+                canModerate: boolean;
+            };
+        };
+        ThreadCreate: {
+            /** Format: uuid */
+            sessionId: string;
+            title: string;
+            body: string;
+            labels?: components["schemas"]["ThreadLabel"][];
+            /** @default false */
+            anonymous: boolean;
+        };
+        ThreadPatch: {
+            title?: string;
+            body?: string;
+            labels?: components["schemas"]["ThreadLabel"][];
+            /** @enum {string} */
+            status?: "open" | "closed";
+            anonymous?: boolean;
+            /** @description Admin only */
+            locked?: boolean;
+            /** @description Admin only */
+            hidden?: boolean;
+        };
+        CommentCreate: {
+            body: string;
+            /** @default false */
+            anonymous: boolean;
+        };
+        CommentPatch: {
+            body?: string;
+            anonymous?: boolean;
+            /** @description Admin only */
+            hidden?: boolean;
+        };
+        ReportCreate: {
+            threadId?: number;
+            commentId?: number;
+            reason: string;
+        };
+        Created: {
+            id: number;
+        };
+        AdminStats: {
+            openReports: number;
+            /** @description The last 14 days in Asia/Ho_Chi_Minh, oldest first, zero-filled */
+            daily: {
+                /** Format: date */
+                date: string;
+                threads: number;
+                comments: number;
+                reports: number;
+            }[];
+            threads: {
+                total: number;
+                hidden: number;
+                locked: number;
+                new7Days: number;
+            };
+            comments: {
+                total: number;
+                hidden: number;
+                new7Days: number;
+            };
+            accounts: {
+                total: number;
+                banned: number;
+                new7Days: number;
+            };
+        };
+        AdminReport: {
+            id: number;
+            threadId: number;
+            commentId: number | null;
+            reporterEmail: string | null;
+            reason: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            resolvedAt: string | null;
+            threadTitle: string;
+            snippet: string;
+            authorEmail: string | null;
+            targetHidden: boolean;
+        };
+        AdminReportList: {
+            items: components["schemas"]["AdminReport"][];
+        };
+        AdminThreadList: {
+            items: components["schemas"]["ThreadSummary"][];
+        };
+        AdminCommentList: {
+            items: components["schemas"]["Comment"][];
+        };
+        AdminAccount: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            isAdmin: boolean;
+            /** Format: date-time */
+            bannedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+            threads: number;
+            comments: number;
+        };
+        AdminAccountList: {
+            items: components["schemas"]["AdminAccount"][];
+        };
     };
     responses: {
         /** @description Error */
@@ -658,6 +1191,7 @@ export interface components {
     };
     parameters: {
         SessionId: string;
+        ThreadId: number;
     };
     requestBodies: never;
     headers: never;
@@ -1103,6 +1637,586 @@ export interface operations {
                     "application/json": components["schemas"]["Report"];
                 };
             };
+            404: components["responses"]["Error"];
+        };
+    };
+    getAuthMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed-in account (null when signed out) and the sign-in methods this server offers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthState"];
+                };
+            };
+        };
+    };
+    deleteAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    devLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Signed in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthSignedIn"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed out */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    googleStart: {
+        parameters: {
+            query?: {
+                returnTo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to Google */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    googleCallback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to returnTo */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listThreads: {
+        parameters: {
+            query?: {
+                status?: "open" | "closed" | "all";
+                label?: components["schemas"]["ThreadLabel"];
+                province?: string;
+                q?: string;
+                sort?: "new" | "old" | "active" | "comments";
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of threads (25), newest first by default */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreadPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
+    createThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThreadCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    threadsCsv: {
+        parameters: {
+            query?: {
+                status?: "open" | "closed" | "all";
+                label?: components["schemas"]["ThreadLabel"];
+                province?: string;
+                q?: string;
+                sort?: "new" | "old" | "active" | "comments";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV (docs/06-api.md 6.4) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            429: components["responses"]["Error"];
+        };
+    };
+    getThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ThreadId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Thread, its measurement result and comments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreadDetail"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    deleteThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ThreadId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted with its comments */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ThreadId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThreadPatch"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    threadSamplesCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ThreadId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Same format as /v1/sessions/{id}/samples.csv */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    createComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ThreadId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    deleteComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ThreadId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ThreadId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentPatch"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    reportContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportCreate"];
+            };
+        };
+        responses: {
+            /** @description Reported */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    adminStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Counts for the admin overview; "new7Days" counts rows created in the last 7 days */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminStats"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    adminReports: {
+        parameters: {
+            query?: {
+                status?: "open" | "resolved";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reports, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReportList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    adminResolveReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ThreadId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resolved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    adminThreads: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Latest 200 threads by activity, hidden ones included, with the author's email even when anonymous */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminThreadList"];
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    adminComments: {
+        parameters: {
+            query?: {
+                hidden?: "0" | "1";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Latest 200 comments, hidden ones included */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCommentList"];
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    adminAccounts: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accounts, newest first (200) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountList"];
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    adminUpdateAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    banned: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated; a ban also signs the account out everywhere */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
         };
     };

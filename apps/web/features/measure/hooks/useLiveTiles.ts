@@ -15,7 +15,7 @@ export function useLiveTiles(store: LiveStore, unit: SpeedUnit, locale: string) 
 
   useEffect(() => {
     function format(metric: LiveMetric, value: number | null): string {
-      if (value === null) return '—';
+      if (value === null) return '-';
       if (metric === 'dl' || metric === 'ul') {
         const speed = convertSpeed(value, unit);
         return formatNumber(speed, locale, speedDigits(speed));

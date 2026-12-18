@@ -186,7 +186,11 @@ func (w *ExpireSessionsWorker) Work(ctx context.Context, _ *river.Job[ExpireSess
 	if err != nil {
 		return err
 	}
-	w.deps.Logger.Info("expire sessions", "expired", expired, "purged", purged, "refSamplesPurged", refs)
+	accountRows, err := w.deps.Store.PurgeAccountData(ctx)
+	if err != nil {
+		return err
+	}
+	w.deps.Logger.Info("expire sessions", "expired", expired, "purged", purged, "refSamplesPurged", refs, "accountRowsPurged", accountRows)
 	return nil
 }
 

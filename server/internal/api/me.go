@@ -238,6 +238,11 @@ func (s *Server) handleSamplesCSV(w http.ResponseWriter, r *http.Request) {
 		s.rateLimited(w, r, retry)
 		return
 	}
+	s.writeSamplesCSV(w, r, v)
+}
+
+// writeSamplesCSV writes the 100 ms grid of one session. The grid holds no location, so a thread may publish it.
+func (s *Server) writeSamplesCSV(w http.ResponseWriter, r *http.Request, v *store.SessionView) {
 	ctx, cancel := dbCtx(r)
 	defer cancel()
 	blob, err := s.store.RawBlob(ctx, v.ID)

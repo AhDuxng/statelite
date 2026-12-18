@@ -8,7 +8,7 @@ import (
 
 const (
 	minHopReplies = 2
-	// 4 × 450 km / c: an access leg shorter than this cannot include a satellite hop.
+	// 4 x 450 km / c: an access leg shorter than this cannot include a satellite hop.
 	minAccessMs = 6.0
 )
 
@@ -20,7 +20,7 @@ type hopRtt struct {
 // pathMetrics splits idle RTT at the Starlink PoP (docs/05 §8.2). popRtt is the minimum RTT to the
 // deepest AS14593 point that answered at least minHopReplies times: the Echo Reply of the client's
 // public address when it is the CGNAT at the PoP, else the deepest router's Time Exceeded.
-// accessRtt = complete-path minimum − popRtt: device ↔ PoP through Wi-Fi/LAN, dish and satellite.
+// accessRtt = complete-path minimum - popRtt: device ↔ PoP through Wi-Fi/LAN, dish and satellite.
 // A candidate leaving less than minAccessMs for access sits behind the dish and is rejected.
 func pathMetrics(r *Result, sp *protocol.Spool) {
 	complete := completePathMin(r, sp)

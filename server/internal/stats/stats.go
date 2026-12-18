@@ -8,7 +8,7 @@ import (
 	"gonum.org/v1/gonum/stat"
 )
 
-// QuantileR7 is Hyndman–Fan type 7 (numpy.percentile default). gonum v0.17 has no
+// QuantileR7 is Hyndman-Fan type 7 (numpy.percentile default). gonum v0.17 has no
 // stat.Linear yet and stat.LinInterp is type 4, so it is implemented here (docs/05 §8.4).
 func QuantileR7(p float64, sorted []float64) float64 {
 	n := len(sorted)

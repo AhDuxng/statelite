@@ -30,7 +30,7 @@ export function SettingsPanel({ open, onOpenChange }: SettingsPanelProps) {
       onUnitChange={setUnit}
       locale={locale}
       onLocaleChange={(next) => router.replace(pathname, { locale: next })}
-      usageValue={usage.data ? size.value : '—'}
+      usageValue={usage.data ? size.value : '-'}
       usageUnit={size.unit}
       usageRatio={limitGb && usedMb !== null ? usedMb / (limitGb * 1000) : null}
       warnLimitGb={limitGb}

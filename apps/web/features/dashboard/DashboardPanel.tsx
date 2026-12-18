@@ -127,8 +127,8 @@ export function DashboardPanel({ initialWindow, initialMetric }: { initialWindow
               element.textContent = readoutHint;
               return;
             }
-            const values = series.map((item) => `${item.label} ${chartValue(item.values[index ?? 0])} ${chartUnit}`).join(' · ');
-            element.textContent = `${sessionTime(session)} · ${values}`;
+            const values = series.map((item) => `${item.label} ${chartValue(item.values[index ?? 0])} ${chartUnit}`).join(' - ');
+            element.textContent = `${sessionTime(session)} - ${values}`;
           },
         }
       : null,
@@ -137,10 +137,10 @@ export function DashboardPanel({ initialWindow, initialMetric }: { initialWindow
   const legend =
     metric === 'path'
       ? [
-          { label: `${pathT('access')} · ${chartUnit}`, color: accessColor },
-          { label: `${pathT('ground')} · ${chartUnit}`, color: groundColor },
+          { label: `${pathT('access')} - ${chartUnit}`, color: accessColor },
+          { label: `${pathT('ground')} - ${chartUnit}`, color: groundColor },
         ]
-      : [{ label: `${metricLabel[metric]} · ${chartUnit}`, color: metric === 'rtt' ? groundColor : accessColor }];
+      : [{ label: `${metricLabel[metric]} - ${chartUnit}`, color: metric === 'rtt' ? groundColor : accessColor }];
   const chartEmpty = data.loading ? t('loading') : chartSessions.length === 0 ? (metric === 'path' ? t('trendPathEmpty') : t('trendEmpty')) : null;
 
   const shares = summary.acc != null && summary.pop != null ? latencyShares(summary.acc, summary.pop) : null;
@@ -178,7 +178,7 @@ export function DashboardPanel({ initialWindow, initialMetric }: { initialWindow
         <LiveMonitor
           labels={{
             title: t('monitorH'),
-            subtitle: t('monitorSub', { server: monitored?.name ?? '—' }),
+            subtitle: t('monitorSub', { server: monitored?.name ?? '-' }),
             toggle: ping.state === 'running' ? t('monitorPause') : t('monitorResume'),
             unit: common('ms'),
             min: t('monitorMin'),
@@ -292,7 +292,7 @@ export function DashboardPanel({ initialWindow, initialMetric }: { initialWindow
           items={data.nodes.map((node) => ({
             id: node.id,
             name: node.name,
-            place: [node.city, node.region].filter(Boolean).join(' · '),
+            place: [node.city, node.region].filter(Boolean).join(' - '),
             status: node.status,
             statusLabel: statusLabel[node.status],
             sessions: t('serverSessions', { count: perNode[node.id] ?? 0 }),

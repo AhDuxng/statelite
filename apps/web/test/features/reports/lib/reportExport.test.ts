@@ -29,7 +29,7 @@ const text: ReportExportText = {
   columns: { name: 'Province', period: 'Period', devices: 'Devices', dl: 'DL', ul: 'UL', rtt: 'RTT' },
   chart: { title: 'Trend', y: 'Mbit/s', dl: 'DL', ul: 'UL' },
   rowName: (row) => row.nameVi,
-  number: (value, digits) => (value === null || value === undefined ? '—' : value.toFixed(digits)),
+  number: (value, digits) => (value === null || value === undefined ? '-' : value.toFixed(digits)),
 };
 
 describe('buildReportExport', () => {
@@ -37,7 +37,7 @@ describe('buildReportExport', () => {
 
   it('ranks provinces by download and orders the trend by period', () => {
     expect(doc.tables[1]!.rows.map((row) => row[0])).toEqual(['Đà Nẵng', 'Hà Nội']);
-    expect(doc.tables[1]!.rows[0]).toEqual(['Đà Nẵng', '6', '210.0', '—', '38']);
+    expect(doc.tables[1]!.rows[0]).toEqual(['Đà Nẵng', '6', '210.0', '-', '38']);
     expect(doc.tables[2]!.rows.map((row) => row[0])).toEqual(['2026-10', '2026-11']);
     expect(doc.charts[0]!.xRange).toEqual(['2026-10', '2026-11']);
   });

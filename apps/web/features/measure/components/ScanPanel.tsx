@@ -19,7 +19,7 @@ interface ScanPanelProps {
   failed: boolean;
 }
 
-const stepMark: Record<ScanStepState, string> = { pending: '…', ok: '✓', fail: '✕' };
+const stepMark: Record<ScanStepState, string> = { pending: '...', ok: '✓', fail: '✕' };
 const stepMarkColor: Record<ScanStepState, string> = { pending: 'text-text3', ok: 'text-primary-text', fail: 'text-danger' };
 
 export function ScanPanel({ title, body, retrying, steps, tips, mapLabel, failed }: ScanPanelProps) {

@@ -64,7 +64,7 @@ export function MapView(props: MapViewProps) {
               +
             </button>
             <button type="button" aria-label={labels.zoomOut} title={labels.zoomOut} onClick={props.onZoomOut} className={`${mapButton} border-t border-line`}>
-              −
+              -
             </button>
           </div>
           <button

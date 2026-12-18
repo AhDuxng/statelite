@@ -1,5 +1,5 @@
 # nginx vhost for Statelite on a shared host. Render with APP_DOMAIN, PUBLIC_DATA_HOST_DIR and BASEMAP_HOST_DIR (install.sh does it).
-# The measurement node is NOT behind this proxy: it terminates TLS itself on :8443 (CLAUDE.md rule 2).
+# The measurement node is NOT behind this proxy: it terminates TLS itself on :8443.
 upstream statelite_api { server 127.0.0.1:18080; keepalive 16; }
 upstream statelite_web { server 127.0.0.1:13000; keepalive 16; }
 

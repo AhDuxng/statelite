@@ -23,8 +23,8 @@ export function ReportExport({ report }: { report: Report }) {
       const url = `${window.location.origin}/${locale}/reports/${report.period}`;
       const exportedAt = new Date().toISOString();
       const doc = buildReportExport(report, {
-        title: `${t('h1')} · ${report.period}`,
-        subtitle: `${t('periodLine', { period: report.period, count: report.national.nDevices })} · calc ${report.calcVersion}. ${t('rankNote')}`,
+        title: `${t('h1')} - ${report.period}`,
+        subtitle: `${t('periodLine', { period: report.period, count: report.national.nDevices })} - calc ${report.calcVersion}. ${t('rankNote')}`,
         footer: exportT('footer', { url, calc: report.calcVersion, time: formatDateTime(exportedAt, locale) }),
         url,
         exportedAt,

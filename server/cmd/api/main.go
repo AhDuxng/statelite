@@ -29,26 +29,40 @@ import (
 var version = "dev"
 
 type cfg struct {
-	Listen            string        `env:"API_LISTEN" envDefault:":8080"`
-	DatabaseURL       string        `env:"DATABASE_URL,required"`
-	DBMaxConns        int32         `env:"DB_MAX_CONNS" envDefault:"10"`
-	SigningKey        string        `env:"SESSION_SIGNING_KEY,required"`
-	AppOrigin         string        `env:"APP_ORIGIN,required"`
-	TrustedProxies    string        `env:"TRUSTED_PROXIES" envDefault:"127.0.0.1/32,::1/128,172.16.0.0/12"`
-	TestAllowlist     string        `env:"TEST_ALLOWLIST"`
-	DefaultNodeRegion string        `env:"DEFAULT_NODE_REGION" envDefault:"VN"`
-	HeartbeatWindow   time.Duration `env:"NODE_HEARTBEAT_WINDOW" envDefault:"2m"`
-	RateDevicePerHour int           `env:"RATE_LIMIT_DEVICE_PER_HOUR" envDefault:"10"`
-	RateIPPerHour     int           `env:"RATE_LIMIT_IP_PER_HOUR" envDefault:"60"`
-	AllowHidePoint    bool          `env:"PRIVACY_ALLOW_HIDE_POINT" envDefault:"true"`
-	FeatureInterpret  bool          `env:"FEATURE_INTERPRETATION" envDefault:"false"`
-	ParamsFile        string        `env:"PARAMS_FILE" envDefault:"/etc/statelite/measurement-params.yaml"`
-	ThresholdsFile    string        `env:"THRESHOLDS_FILE" envDefault:"/etc/statelite/usage-thresholds.yaml"`
-	EstimateDlMbps    float64       `env:"ESTIMATE_DL_MBPS" envDefault:"500"`
-	EstimateUlMbps    float64       `env:"ESTIMATE_UL_MBPS" envDefault:"80"`
-	NodeScheme        string        `env:"NODE_SCHEME" envDefault:"https"`
-	TokenTTL          time.Duration `env:"SESSION_TOKEN_TTL" envDefault:"120s"`
-	RefTargets        string        `env:"REF_TARGETS"`
+	Listen             string        `env:"API_LISTEN" envDefault:":8080"`
+	DatabaseURL        string        `env:"DATABASE_URL,required"`
+	DBMaxConns         int32         `env:"DB_MAX_CONNS" envDefault:"10"`
+	SigningKey         string        `env:"SESSION_SIGNING_KEY,required"`
+	AppOrigin          string        `env:"APP_ORIGIN,required"`
+	TrustedProxies     string        `env:"TRUSTED_PROXIES" envDefault:"127.0.0.1/32,::1/128,172.16.0.0/12"`
+	TestAllowlist      string        `env:"TEST_ALLOWLIST"`
+	DefaultNodeRegion  string        `env:"DEFAULT_NODE_REGION" envDefault:"VN"`
+	HeartbeatWindow    time.Duration `env:"NODE_HEARTBEAT_WINDOW" envDefault:"2m"`
+	RateDevicePerHour  int           `env:"RATE_LIMIT_DEVICE_PER_HOUR" envDefault:"10"`
+	RateIPPerHour      int           `env:"RATE_LIMIT_IP_PER_HOUR" envDefault:"60"`
+	AllowHidePoint     bool          `env:"PRIVACY_ALLOW_HIDE_POINT" envDefault:"true"`
+	FeatureInterpret   bool          `env:"FEATURE_INTERPRETATION" envDefault:"false"`
+	ParamsFile         string        `env:"PARAMS_FILE" envDefault:"/etc/statelite/measurement-params.yaml"`
+	ThresholdsFile     string        `env:"THRESHOLDS_FILE" envDefault:"/etc/statelite/usage-thresholds.yaml"`
+	EstimateDlMbps     float64       `env:"ESTIMATE_DL_MBPS" envDefault:"500"`
+	EstimateUlMbps     float64       `env:"ESTIMATE_UL_MBPS" envDefault:"80"`
+	NodeScheme         string        `env:"NODE_SCHEME" envDefault:"https"`
+	TokenTTL           time.Duration `env:"SESSION_TOKEN_TTL" envDefault:"120s"`
+	RefTargets         string        `env:"REF_TARGETS"`
+	GoogleClientID     string        `env:"AUTH_GOOGLE_CLIENT_ID"`
+	GoogleClientSecret string        `env:"AUTH_GOOGLE_CLIENT_SECRET"`
+	AdminEmails        string        `env:"ADMIN_EMAILS"`
+	AuthDevLogin       bool          `env:"AUTH_DEV_LOGIN" envDefault:"false"`
+}
+
+func parseEmails(list string) []string {
+	var out []string
+	for _, item := range strings.Split(list, ",") {
+		if item = strings.ToLower(strings.TrimSpace(item)); item != "" {
+			out = append(out, item)
+		}
+	}
+	return out
 }
 
 func main() {
@@ -113,6 +127,12 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("REF_TARGETS: %w", err)
 	}
+	if c.GoogleClientID != "" && c.GoogleClientSecret == "" {
+		return fmt.Errorf("AUTH_GOOGLE_CLIENT_SECRET is required with AUTH_GOOGLE_CLIENT_ID")
+	}
+	if c.AuthDevLogin && strings.HasPrefix(c.AppOrigin, "https://") {
+		return fmt.Errorf("AUTH_DEV_LOGIN signs in without a password and is refused on an https APP_ORIGIN")
+	}
 	key, err := token.ParsePrivateKey(c.SigningKey)
 	if err != nil {
 		return fmt.Errorf("SESSION_SIGNING_KEY: %w", err)
@@ -146,7 +166,8 @@ func run(logger *slog.Logger) error {
 		RateDevicePerHour: c.RateDevicePerHour, RateIPPerHour: c.RateIPPerHour, AllowHidePoint: c.AllowHidePoint,
 		FeatureInterpret: c.FeatureInterpret && thresholds != nil, EngineVersion: version,
 		EstimateDlMbps: c.EstimateDlMbps, EstimateUlMbps: c.EstimateUlMbps, NodeScheme: c.NodeScheme,
-		RefTargets: refTargets,
+		RefTargets: refTargets, GoogleClientID: c.GoogleClientID, GoogleClientSecret: c.GoogleClientSecret,
+		AdminEmails: parseEmails(c.AdminEmails), DevLogin: c.AuthDevLogin,
 	}, store.New(pool), token.NewSigner(key, c.TokenTTL), params, thresholds, riverClient, logger)
 	if err := srv.ReloadGeofeed(ctx); err != nil {
 		logger.Warn("initial geofeed load", "err", err)

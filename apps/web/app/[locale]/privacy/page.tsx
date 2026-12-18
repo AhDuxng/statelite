@@ -16,7 +16,7 @@ export default async function PrivacyPage({ params }: { params: Promise<{ locale
     <ProsePage title={t('h1')} lead={t('lead')}>
       <ProseSection title={t('collectH')}>
         <ul className="m-0 flex flex-col gap-1.5 pl-5">
-          {(['1', '2', '3', '4'] as const).map((n) => (
+          {(['1', '2', '3', '4', '5'] as const).map((n) => (
             <li key={n}>{t(`collect${n}`)}</li>
           ))}
         </ul>

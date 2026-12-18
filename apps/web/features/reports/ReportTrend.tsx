@@ -41,7 +41,7 @@ export function ReportTrend({ trend, metric, metricLabel }: { trend: Report['tre
       ariaLabel={t('trendAria', { metric: metricLabel.toLowerCase() })}
       height={200}
       emptyText={ordered.length > 1 ? null : common('notEnoughData')}
-      legend={[{ label: `${t('nation')} · ${metricLabel} · ${metric === 'rtt' ? common('ms') : unit === 'mbit' ? common('mbps') : common('mBps')}`, color: '#39ACB6' }]}
+      legend={[{ label: `${t('nation')} - ${metricLabel} - ${metric === 'rtt' ? common('ms') : unit === 'mbit' ? common('mbps') : common('mBps')}`, color: '#39ACB6' }]}
     />
   );
 }

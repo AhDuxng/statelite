@@ -94,7 +94,7 @@ export function MapPanel({ title, initialCountry, initialProvinceCode, initialFo
     setFocus(code === null ? worldBounds : stats?.bbox ?? (code === 'VN' ? vietnamBounds : worldBounds));
   };
 
-  const worldOption = { code: '—', name: t('world'), count: common('devices', { count: data.countries.reduce((sum, item) => sum + item.nDevices, 0) }) };
+  const worldOption = { code: '-', name: t('world'), count: common('devices', { count: data.countries.reduce((sum, item) => sum + item.nDevices, 0) }) };
   const countryOptions = [
     worldOption,
     ...data.countries
@@ -134,7 +134,7 @@ export function MapPanel({ title, initialCountry, initialProvinceCode, initialFo
         .map((item) => ({
           slug: item.props.slug,
           name: name(item.props),
-          value: `${common('devices', { count: item.devices })} · ${common('sessions', { count: item.sessions })}`,
+          value: `${common('devices', { count: item.devices })} - ${common('sessions', { count: item.sessions })}`,
         }))
     : (data.provinces?.features ?? [])
         .map((feature) => ({ props: feature.properties, value: provinceValue(feature.properties, windowKey, metric) }))
@@ -233,7 +233,7 @@ export function MapPanel({ title, initialCountry, initialProvinceCode, initialFo
             <AreaSummary
               title={summaryTitle}
               countText={common('devices', { count: summaryDevices })}
-              medianLabel={`${t('median')} · ${metric === 'dl' ? t('metricDl') : metric === 'ul' ? t('metricUl') : t('metricRtt')}`}
+              medianLabel={`${t('median')} - ${metric === 'dl' ? t('metricDl') : metric === 'ul' ? t('metricUl') : t('metricRtt')}`}
               medianValue={formatMetric(quantiles?.p50)}
               unit={metricUnit}
               emptyText={quantiles ? null : common('notEnoughData')}
@@ -281,7 +281,7 @@ export function MapPanel({ title, initialCountry, initialProvinceCode, initialFo
             <MapLegend title={t('heatTitle')} colors={scaleColors} low={t('heatLow')} high={t('heatHigh')} gradient note={t('heatNote')} />
           ) : (
             <MapLegend
-              title={`${metric === 'dl' ? t('metricDl') : metric === 'ul' ? t('metricUl') : t('metricRtt')} · ${metricUnit}`}
+              title={`${metric === 'dl' ? t('metricDl') : metric === 'ul' ? t('metricUl') : t('metricRtt')} - ${metricUnit}`}
               colors={scaleColors}
               low={formatMetric(breaks[0])}
               high={formatMetric(breaks[breaks.length - 1])}

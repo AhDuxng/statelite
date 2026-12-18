@@ -61,10 +61,10 @@ export function useLivePing(pingUrl: string | null, locale: string) {
       const text = (ref: { current: HTMLElement | null }, value: string) => {
         if (ref.current) ref.current.textContent = value;
       };
-      text(valueRef, summary.last === null ? '—' : formatMs(summary.last, locale));
-      text(minRef, summary.min === null ? '—' : formatMs(summary.min, locale));
-      text(medianRef, summary.median === null ? '—' : formatMs(summary.median, locale));
-      text(lossRef, summary.lossPct === null ? '—' : `${formatNumber(summary.lossPct, locale, 1)}%`);
+      text(valueRef, summary.last === null ? '-' : formatMs(summary.last, locale));
+      text(minRef, summary.min === null ? '-' : formatMs(summary.min, locale));
+      text(medianRef, summary.median === null ? '-' : formatMs(summary.median, locale));
+      text(lossRef, summary.lossPct === null ? '-' : `${formatNumber(summary.lossPct, locale, 1)}%`);
       text(countRef, String(summary.count));
       sparkRef.current?.setAttribute(
         'd',

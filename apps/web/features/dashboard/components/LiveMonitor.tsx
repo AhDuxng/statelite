@@ -62,7 +62,7 @@ export function LiveMonitor({ labels, refs, running, available, emptyText, spark
         <>
           <div className="flex items-baseline gap-2" aria-live="off">
             <span ref={refs.valueRef} className="num text-[64px] font-light leading-none text-primary-text">
-              —
+              -
             </span>
             <span className="text-[16px] text-text3">{labels.unit}</span>
           </div>
@@ -80,7 +80,7 @@ export function LiveMonitor({ labels, refs, running, available, emptyText, spark
               <div key={stat.label} className="flex flex-col gap-0.5">
                 <dt className="text-[13px] text-text3">{stat.label}</dt>
                 <dd ref={stat.ref} className="num m-0 text-[18px] text-ink">
-                  —
+                  -
                 </dd>
               </div>
             ))}

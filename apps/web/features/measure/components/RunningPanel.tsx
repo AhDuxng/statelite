@@ -44,7 +44,7 @@ export function RunningPanel(props: RunningPanelProps) {
           <Gauge ariaLabel={labels.gauge} width={300} arcRef={props.arcRef}>
             <div className="absolute inset-x-0 top-[44.8%] flex flex-col items-center leading-[1.05]" aria-live="off">
               <span ref={props.valueRef} className="num text-[44px] font-light">
-                —
+                -
               </span>
               <span className="text-[14px] text-text2">{labels.unit}</span>
             </div>

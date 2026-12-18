@@ -25,7 +25,7 @@ export function LiveTiles({ label, tiles, valueRefs, sparkRefs }: LiveTilesProps
           <dt className="truncate text-[13px] text-text3">{tile.label}</dt>
           <dd className="m-0 flex items-baseline gap-1.5">
             <span ref={valueRefs[tile.metric]} className="num text-[22px] text-ink">
-              —
+              -
             </span>
             <span className="text-[13px] text-text3">{tile.unit}</span>
           </dd>

@@ -11,7 +11,7 @@ describe('format', () => {
     expect(formatSpeed(142.63, 'mbit', 'en')).toBe('143');
     expect(formatSpeed(18.44, 'mbit', 'en')).toBe('18.4');
     expect(formatSpeed(18.44, 'mbit', 'vi')).toBe('18,4');
-    expect(formatSpeed(null, 'mbit', 'en')).toBe('—');
+    expect(formatSpeed(null, 'mbit', 'en')).toBe('-');
   });
 
   it('formats latency and sizes', () => {

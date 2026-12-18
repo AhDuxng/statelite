@@ -223,7 +223,7 @@ export function MeasurePanel() {
         ? { label: scanT('network'), value: scanT('apiDown'), state: 'fail' }
         : { label: scanT('network'), value: t('networkChecking'), state: 'pending' };
     const serverStep: ScanStep = node
-      ? { label: scanT('server'), value: [node.name, typeof nodeRtt === 'number' ? t('serverRtt', { rtt: formatMs(nodeRtt, locale) }) : null].filter(Boolean).join(' · '), state: ready ? 'ok' : 'pending' }
+      ? { label: scanT('server'), value: [node.name, typeof nodeRtt === 'number' ? t('serverRtt', { rtt: formatMs(nodeRtt, locale) }) : null].filter(Boolean).join(' - '), state: ready ? 'ok' : 'pending' }
       : { label: scanT('server'), value: nodeSelection.failed ? t('serverNone') : t('serverPicking'), state: nodeSelection.failed ? 'fail' : 'pending' };
     const notStarlink = connection !== undefined && !canMeasure;
     panel = (

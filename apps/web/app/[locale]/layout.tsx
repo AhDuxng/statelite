@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const t = await getTranslations({ locale, namespace: 'meta' });
   const origin = process.env.APP_ORIGIN;
   return {
-    title: { default: t('defaultTitle'), template: `%s · ${t('siteName')}` },
+    title: { default: t('defaultTitle'), template: `%s - ${t('siteName')}` },
     description: t('description'),
     metadataBase: origin ? new URL(origin) : undefined,
     alternates: { languages: { vi: '/vi', en: '/en' } },

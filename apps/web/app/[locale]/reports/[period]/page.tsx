@@ -13,7 +13,7 @@ const periodPattern = /^\d{4}-\d{2}$/;
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale, period } = await params;
   const t = await getTranslations({ locale, namespace: 'reports' });
-  return { title: `${t('h1')} · ${period}` };
+  return { title: `${t('h1')} - ${period}` };
 }
 
 export default async function ReportPeriodPage({ params, searchParams }: PageProps) {

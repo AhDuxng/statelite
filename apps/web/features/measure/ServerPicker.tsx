@@ -38,7 +38,7 @@ function PickerBody(props: ServerPickerProps) {
   const [draftId, setDraftId] = useState<string | null>(props.selectedId);
   const rttText = (nodeId: string) => {
     const rtt = props.rtts[nodeId];
-    if (rtt === undefined && props.pinging) return '…';
+    if (rtt === undefined && props.pinging) return '...';
     return formatMs(rtt ?? null, locale);
   };
   return (

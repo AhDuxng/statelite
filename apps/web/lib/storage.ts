@@ -22,4 +22,6 @@ export const storageKeys = {
   warnLimitGb: 'sl.warnLimitGb',
   showOnMap: 'sl.showOnMap',
   lastEstimateMb: 'sl.lastEstimateMb',
+  commentPromptOff: 'sl.commentPromptOff',
+  commentPrompted: 'sl.commentPrompted',
 };

@@ -53,7 +53,7 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ loc
   const result = state.kind === 'ready' ? state.result : null;
   const metrics = result?.metrics;
   const footer = result
-    ? [t('server', { name: result.nodeName }), provinceName(result, locale)].filter(Boolean).join(' · ')
+    ? [t('server', { name: result.nodeName }), provinceName(result, locale)].filter(Boolean).join(' - ')
     : meta('description');
 
   return new ImageResponse(

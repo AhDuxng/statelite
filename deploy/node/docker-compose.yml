@@ -1,4 +1,4 @@
-# Node đo. Không đặt reverse proxy trước node (xem CLAUDE.md, quy tắc 2).
+# Node đo. Không đặt reverse proxy trước node: node tự kết thúc TLS để đọc TCP_INFO của chính kết nối người dùng.
 name: statelite-node
 
 services:

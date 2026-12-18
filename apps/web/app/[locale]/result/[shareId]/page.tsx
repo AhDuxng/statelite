@@ -1,8 +1,11 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { SessionResult } from '@statelite/api-client/types';
-import { pageContainer } from '@/components/ui/buttonStyles';
+import { pageContainer, quietButton } from '@/components/ui/buttonStyles';
+import { CommentIcon } from '@/components/ui/icons';
+import { StartDiscussion } from '@/features/discussions/StartDiscussion';
 import { AgainLink } from '@/features/result/AgainLink';
 import { CompareFeature } from '@/features/result/CompareFeature';
 import { InfoList } from '@/features/result/components/InfoList';
@@ -19,6 +22,7 @@ import { ResultExport } from '@/features/result/ResultExport';
 import { ResultMetricsPanel } from '@/features/result/ResultMetricsPanel';
 import { ResultTimeline } from '@/features/result/ResultTimeline';
 import { ShareFeature } from '@/features/result/ShareFeature';
+import { Link } from '@/i18n/navigation';
 import { formatDateTime, formatNumber, formatSeconds } from '@/lib/format';
 
 interface PageProps {
@@ -53,9 +57,10 @@ function locSourceLabel(value: string | null | undefined, t: (key: string) => st
 async function ResultBody({ result, locale }: { result: SessionResult; locale: string }) {
   const t = await getTranslations('result');
   const common = await getTranslations('common');
+  const discussT = await getTranslations('discussions');
   const province = provinceName(result, locale);
   const owner = result.isOwner && result.sessionId ? result.sessionId : null;
-  const join = (parts: (string | null | undefined)[]) => [...new Set(parts.filter(Boolean))].join(' · ') || common('dash');
+  const join = (parts: (string | null | undefined)[]) => [...new Set(parts.filter(Boolean))].join(' - ') || common('dash');
   const m = result.metrics;
 
   const subtitle = t('subtitle', {
@@ -114,6 +119,24 @@ async function ResultBody({ result, locale }: { result: SessionResult; locale: s
             <ResultExport result={result} subtitle={subtitle} info={info} notices={notices} />
             {owner ? <CompareFeature sessionId={owner} provinceName={province} variant="button" /> : null}
             <ShareFeature shareId={result.shareId} />
+            {typeof result.threadId === 'number' ? (
+              <Link href={`/discussions/${result.threadId}`} className={`${quietButton} order-last basis-full sm:order-none sm:basis-auto`}>
+                <CommentIcon />
+                {discussT('resultLink')}
+              </Link>
+            ) : owner && result.netLabel !== 'test' ? (
+              <Suspense fallback={null}>
+                <StartDiscussion
+                  sessionId={owner}
+                  shareId={result.shareId}
+                  defaultTitle={discussT('titleDefault', {
+                    place: province ?? result.countryCode ?? 'Starlink',
+                    dl: formatNumber(m.dlMbpsSteady ?? m.dlMbpsMean, locale, 0),
+                    ul: formatNumber(m.ulMbpsSteady ?? m.ulMbpsMean, locale, 0),
+                  })}
+                />
+              </Suspense>
+            ) : null}
             <AgainLink />
           </>
         }

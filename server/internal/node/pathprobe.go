@@ -108,7 +108,7 @@ func parseReply(b []byte, from netip.Addr) (id, seq int, reply string, target ne
 	return 0, 0, "", netip.Addr{}, false
 }
 
-// probePath sends rounds × maxTTL TTL-limited echoes toward the client's public address and records
+// probePath sends rounds x maxTTL TTL-limited echoes toward the client's public address and records
 // which TTLs answered, when, and whether the answering router is inside AS14593. Router and client
 // addresses are never recorded (rule 7).
 func (sess *Session) probePath(starlink []netip.Prefix) {

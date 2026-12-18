@@ -3,7 +3,7 @@ info:
   title: Statelite API
   version: 1.0.0
   description: |
-    Public API (same origin as the web app, /v1) and internal API (node → central, /internal/v1).
+    Public API (same origin as the web app, /v1) and internal API (node -> central, /internal/v1).
     Field names are camelCase. Errors always use the Error schema.
 servers:
   - url: /
@@ -223,6 +223,302 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Report" }
         "404": { $ref: "#/components/responses/Error" }
+  /v1/auth/me:
+    get:
+      operationId: getAuthMe
+      responses:
+        "200":
+          description: Signed-in account (null when signed out) and the sign-in methods this server offers
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthState" }
+    delete:
+      operationId: deleteAccount
+      description: Deletes the account. Its threads and comments stay, shown as written by a deleted account.
+      responses:
+        "204": { description: Deleted, signed out }
+        "401": { $ref: "#/components/responses/Error" }
+  /v1/auth/dev-login:
+    post:
+      operationId: devLogin
+      description: Local development only. Signs in as the given email without Google; answers 404 unless the API runs with AUTH_DEV_LOGIN=true, which it refuses on an https origin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, maxLength: 254 }
+      responses:
+        "200":
+          description: Signed in
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthSignedIn" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/auth/logout:
+    post:
+      operationId: logout
+      responses:
+        "204": { description: Signed out }
+  /v1/auth/google/start:
+    get:
+      operationId: googleStart
+      description: Redirects to Google (OpenID Connect, PKCE). After sign-in Google returns to /v1/auth/google/callback, which redirects to returnTo, adding `authError` on failure.
+      parameters:
+        - { name: returnTo, in: query, required: false, schema: { type: string } }
+      responses:
+        "302": { description: Redirect to Google }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/auth/google/callback:
+    get:
+      operationId: googleCallback
+      responses:
+        "302": { description: Redirect to returnTo }
+  /v1/threads:
+    get:
+      operationId: listThreads
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [open, closed, all], default: open } }
+        - { name: label, in: query, required: false, schema: { $ref: "#/components/schemas/ThreadLabel" } }
+        - { name: province, in: query, required: false, schema: { type: string } }
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 100 } }
+        - { name: sort, in: query, required: false, schema: { type: string, enum: [new, old, active, comments], default: new } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, default: 1 } }
+      responses:
+        "200":
+          description: One page of threads (25), newest first by default
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ThreadPage" }
+        "400": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createThread
+      description: Opens the thread of one measurement. Needs a signed-in account and the device cookie that owns the session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ThreadCreate" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Created" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /v1/threads.csv:
+    get:
+      operationId: threadsCsv
+      description: The filtered list (up to 5000 rows) with each result's metrics, for research. No author emails.
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [open, closed, all], default: open } }
+        - { name: label, in: query, required: false, schema: { $ref: "#/components/schemas/ThreadLabel" } }
+        - { name: province, in: query, required: false, schema: { type: string } }
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 100 } }
+        - { name: sort, in: query, required: false, schema: { type: string, enum: [new, old, active, comments], default: new } }
+      responses:
+        "200":
+          description: CSV (docs/06-api.md 6.4)
+          content: { text/csv: { schema: { type: string } } }
+        "429": { $ref: "#/components/responses/Error" }
+  /v1/threads/{id}:
+    get:
+      operationId: getThread
+      parameters: [{ $ref: "#/components/parameters/ThreadId" }]
+      responses:
+        "200":
+          description: Thread, its measurement result and comments
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ThreadDetail" }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: updateThread
+      description: The author edits title, body, labels, status and anonymity; an admin may also lock or hide.
+      parameters: [{ $ref: "#/components/parameters/ThreadId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ThreadPatch" }
+      responses:
+        "204": { description: Updated }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteThread
+      parameters: [{ $ref: "#/components/parameters/ThreadId" }]
+      responses:
+        "204": { description: Deleted with its comments }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/threads/{id}/samples.csv:
+    get:
+      operationId: threadSamplesCsv
+      description: The 100 ms sample grid of the thread's measurement, public because the author published it (no location in this file).
+      parameters: [{ $ref: "#/components/parameters/ThreadId" }]
+      responses:
+        "200":
+          description: Same format as /v1/sessions/{id}/samples.csv
+          content: { text/csv: { schema: { type: string } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /v1/threads/{id}/comments:
+    post:
+      operationId: createComment
+      parameters: [{ $ref: "#/components/parameters/ThreadId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CommentCreate" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Created" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /v1/comments/{id}:
+    patch:
+      operationId: updateComment
+      description: The author edits body and anonymity; an admin may hide.
+      parameters: [{ $ref: "#/components/parameters/ThreadId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CommentPatch" }
+      responses:
+        "204": { description: Updated }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteComment
+      parameters: [{ $ref: "#/components/parameters/ThreadId" }]
+      responses:
+        "204": { description: Deleted }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/abuse-reports:
+    post:
+      operationId: reportContent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReportCreate" }
+      responses:
+        "201": { description: Reported }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /v1/admin/stats:
+    get:
+      operationId: adminStats
+      responses:
+        "200":
+          description: Counts for the admin overview; "new7Days" counts rows created in the last 7 days
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminStats" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /v1/admin/abuse-reports:
+    get:
+      operationId: adminReports
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [open, resolved], default: open } }
+      responses:
+        "200":
+          description: Reports, newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminReportList" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /v1/admin/abuse-reports/{id}/resolve:
+    post:
+      operationId: adminResolveReport
+      parameters: [{ $ref: "#/components/parameters/ThreadId" }]
+      responses:
+        "204": { description: Resolved }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/admin/threads:
+    get:
+      operationId: adminThreads
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 100 } }
+      responses:
+        "200":
+          description: Latest 200 threads by activity, hidden ones included, with the author's email even when anonymous
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminThreadList" }
+        "403": { $ref: "#/components/responses/Error" }
+  /v1/admin/comments:
+    get:
+      operationId: adminComments
+      parameters:
+        - { name: hidden, in: query, required: false, schema: { type: string, enum: ["0", "1"] } }
+      responses:
+        "200":
+          description: Latest 200 comments, hidden ones included
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminCommentList" }
+        "403": { $ref: "#/components/responses/Error" }
+  /v1/admin/accounts:
+    get:
+      operationId: adminAccounts
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: Accounts, newest first (200)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminAccountList" }
+        "403": { $ref: "#/components/responses/Error" }
+  /v1/admin/accounts/{id}:
+    patch:
+      operationId: adminUpdateAccount
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [banned]
+              properties:
+                banned: { type: boolean }
+      responses:
+        "204": { description: Updated; a ban also signs the account out everywhere }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /internal/v1/sessions/{sid}/raw:
     put:
       operationId: putRaw
@@ -265,6 +561,7 @@ components:
     nodeKey: { type: http, scheme: bearer }
   parameters:
     SessionId: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    ThreadId: { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
   responses:
     Error:
       description: Error
@@ -282,7 +579,7 @@ components:
           properties:
             code:
               type: string
-              enum: [invalid_request, device_required, node_unauthorized, forbidden, not_starlink, not_found, pin_country_mismatch, raw_conflict, invalid_spool, rate_limited, node_busy, maintenance, internal]
+              enum: [invalid_request, device_required, node_unauthorized, forbidden, not_starlink, not_found, pin_country_mismatch, raw_conflict, invalid_spool, rate_limited, node_busy, maintenance, internal, auth_required, account_banned, thread_exists, thread_locked, session_not_eligible]
             message: { type: string }
             requestId: { type: string }
     Node:
@@ -444,6 +741,7 @@ components:
         isOwner: { type: boolean }
         hidePoint: { type: boolean }
         allowHidePoint: { type: boolean }
+        threadId: { type: [integer, "null"], description: "Discussion thread about this result, if any" }
     CompareGroup:
       type: object
       required: [key, median, nDevices, nSessions]
@@ -462,7 +760,7 @@ components:
         countryCode: { type: [string, "null"], description: "ISO alpha-2 of the country compared within; null when the session's location and geofeed countries differ, so nothing is compared" }
         provinceCode: { type: [string, "null"] }
         value: { type: [number, "null"] }
-        percentile: { type: [number, "null"], description: "0–100, share of other devices this session beats" }
+        percentile: { type: [number, "null"], description: "0-100, share of other devices this session beats" }
         nDevices: { type: integer }
         groups: { type: array, items: { $ref: "#/components/schemas/CompareGroup" } }
         monthMax:
@@ -628,3 +926,248 @@ components:
             properties:
               id: { type: string }
               addr: { type: string, description: host:port }
+    Account:
+      type: object
+      required: [id, email, isAdmin, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        isAdmin: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    AuthState:
+      type: object
+      required: [account, providers]
+      properties:
+        account: { oneOf: [{ $ref: "#/components/schemas/Account" }, { type: "null" }] }
+        providers:
+          type: object
+          required: [google, dev]
+          properties:
+            google: { type: boolean, description: Google sign-in is configured; it is the only sign-in method }
+            dev: { type: boolean, description: Development sign-in by email is on (local only) }
+    AuthSignedIn:
+      type: object
+      required: [account]
+      properties:
+        account: { $ref: "#/components/schemas/Account" }
+    ThreadLabel:
+      type: string
+      enum: [slow_speed, high_latency, dropouts, obstruction, weather, setup, question, research]
+    Author:
+      type: object
+      required: [email, anonymous, deleted]
+      properties:
+        email: { type: [string, "null"], description: "Null when the author chose anonymous or deleted the account" }
+        anonymous: { type: boolean }
+        deleted: { type: boolean }
+    ThreadResult:
+      type: object
+      required: [shareId, testedAt, nodeId, nodeName, flags]
+      properties:
+        shareId: { type: string }
+        testedAt: { type: string, format: date-time }
+        provinceCode: { type: [string, "null"] }
+        provinceNameVi: { type: [string, "null"] }
+        provinceNameEn: { type: [string, "null"] }
+        countryCode: { type: [string, "null"] }
+        nodeId: { type: string }
+        nodeName: { type: string }
+        pop: { type: [string, "null"] }
+        dlMbps: { type: [number, "null"] }
+        ulMbps: { type: [number, "null"] }
+        rttIdleMs: { type: [number, "null"] }
+        rttLoadedDlMs: { type: [number, "null"] }
+        rttLoadedUlMs: { type: [number, "null"] }
+        jitterMs: { type: [number, "null"] }
+        pdvMs: { type: [number, "null"] }
+        lossIdlePct: { type: [number, "null"] }
+        popRttMs: { type: [number, "null"] }
+        accessRttMs: { type: [number, "null"] }
+        flags: { type: array, items: { type: string } }
+        calcVersion: { type: [integer, "null"] }
+    ThreadSummary:
+      type: object
+      required: [id, title, labels, status, locked, hidden, author, mine, commentCount, createdAt, updatedAt, lastActivityAt, result]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        body: { type: string, description: Only in ThreadDetail }
+        labels: { type: array, items: { $ref: "#/components/schemas/ThreadLabel" } }
+        status: { type: string, enum: [open, closed] }
+        locked: { type: boolean }
+        hidden: { type: boolean }
+        author: { $ref: "#/components/schemas/Author" }
+        mine: { type: boolean }
+        commentCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        lastActivityAt: { type: string, format: date-time }
+        result: { $ref: "#/components/schemas/ThreadResult" }
+        authorEmail: { type: [string, "null"], description: Admin list only }
+    ThreadPage:
+      type: object
+      required: [items, page, pageSize, total, openCount, closedCount]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ThreadSummary" } }
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+        openCount: { type: integer }
+        closedCount: { type: integer }
+    Comment:
+      type: object
+      required: [id, body, author, mine, hidden, createdAt, editedAt]
+      properties:
+        id: { type: integer }
+        body: { type: string }
+        author: { $ref: "#/components/schemas/Author" }
+        mine: { type: boolean }
+        hidden: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        editedAt: { type: [string, "null"], format: date-time }
+        threadId: { type: integer, description: Admin list only }
+        threadTitle: { type: string, description: Admin list only }
+        authorEmail: { type: [string, "null"], description: Admin list only }
+    ThreadDetail:
+      type: object
+      required: [thread, result, comments, viewer]
+      properties:
+        thread: { $ref: "#/components/schemas/ThreadSummary" }
+        result: { oneOf: [{ $ref: "#/components/schemas/SessionResult" }, { type: "null" }] }
+        comments: { type: array, items: { $ref: "#/components/schemas/Comment" } }
+        viewer:
+          type: object
+          required: [signedIn, canComment, canEdit, canModerate]
+          properties:
+            signedIn: { type: boolean }
+            canComment: { type: boolean }
+            canEdit: { type: boolean }
+            canModerate: { type: boolean }
+    ThreadCreate:
+      type: object
+      required: [sessionId, title, body]
+      properties:
+        sessionId: { type: string, format: uuid }
+        title: { type: string, minLength: 3, maxLength: 120 }
+        body: { type: string, minLength: 1, maxLength: 5000 }
+        labels: { type: array, maxItems: 4, items: { $ref: "#/components/schemas/ThreadLabel" } }
+        anonymous: { type: boolean, default: false }
+    ThreadPatch:
+      type: object
+      properties:
+        title: { type: string, minLength: 3, maxLength: 120 }
+        body: { type: string, minLength: 1, maxLength: 5000 }
+        labels: { type: array, maxItems: 4, items: { $ref: "#/components/schemas/ThreadLabel" } }
+        status: { type: string, enum: [open, closed] }
+        anonymous: { type: boolean }
+        locked: { type: boolean, description: Admin only }
+        hidden: { type: boolean, description: Admin only }
+    CommentCreate:
+      type: object
+      required: [body]
+      properties:
+        body: { type: string, minLength: 1, maxLength: 5000 }
+        anonymous: { type: boolean, default: false }
+    CommentPatch:
+      type: object
+      properties:
+        body: { type: string, minLength: 1, maxLength: 5000 }
+        anonymous: { type: boolean }
+        hidden: { type: boolean, description: Admin only }
+    ReportCreate:
+      type: object
+      required: [reason]
+      properties:
+        threadId: { type: integer }
+        commentId: { type: integer }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+    Created:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer }
+    AdminStats:
+      type: object
+      required: [openReports, threads, comments, accounts, daily]
+      properties:
+        openReports: { type: integer }
+        daily:
+          type: array
+          description: The last 14 days in Asia/Ho_Chi_Minh, oldest first, zero-filled
+          items:
+            type: object
+            required: [date, threads, comments, reports]
+            properties:
+              date: { type: string, format: date }
+              threads: { type: integer }
+              comments: { type: integer }
+              reports: { type: integer }
+        threads:
+          type: object
+          required: [total, hidden, locked, new7Days]
+          properties:
+            total: { type: integer }
+            hidden: { type: integer }
+            locked: { type: integer }
+            new7Days: { type: integer }
+        comments:
+          type: object
+          required: [total, hidden, new7Days]
+          properties:
+            total: { type: integer }
+            hidden: { type: integer }
+            new7Days: { type: integer }
+        accounts:
+          type: object
+          required: [total, banned, new7Days]
+          properties:
+            total: { type: integer }
+            banned: { type: integer }
+            new7Days: { type: integer }
+    AdminReport:
+      type: object
+      required: [id, threadId, commentId, reporterEmail, reason, createdAt, resolvedAt, threadTitle, snippet, authorEmail, targetHidden]
+      properties:
+        id: { type: integer }
+        threadId: { type: integer }
+        commentId: { type: [integer, "null"] }
+        reporterEmail: { type: [string, "null"] }
+        reason: { type: string }
+        createdAt: { type: string, format: date-time }
+        resolvedAt: { type: [string, "null"], format: date-time }
+        threadTitle: { type: string }
+        snippet: { type: string }
+        authorEmail: { type: [string, "null"] }
+        targetHidden: { type: boolean }
+    AdminReportList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AdminReport" } }
+    AdminThreadList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ThreadSummary" } }
+    AdminCommentList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Comment" } }
+    AdminAccount:
+      type: object
+      required: [id, email, isAdmin, bannedAt, createdAt, lastSeenAt, threads, comments]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        isAdmin: { type: boolean }
+        bannedAt: { type: [string, "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        lastSeenAt: { type: string, format: date-time }
+        threads: { type: integer }
+        comments: { type: integer }
+    AdminAccountList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AdminAccount" } }
