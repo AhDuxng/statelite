@@ -69,8 +69,8 @@ func (s *Server) handleMethodology(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *Server) handleInsights(w http.ResponseWriter, r *http.Request) {
-	if !s.cfg.FeatureInterpret || s.thresholds == nil {
-		writeJSON(w, http.StatusOK, map[string]any{"enabled": false, "needs": []any{}})
+	if !s.cfg.FeatureInterpret || !s.thresholds.Usable() {
+		writeJSON(w, http.StatusOK, map[string]any{"enabled": false, "source": nil, "needs": []any{}, "bufferbloat": nil})
 		return
 	}
 	v, _, ok := s.ownedSession(w, r)
@@ -82,8 +82,14 @@ func (s *Server) handleInsights(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res := v.Result
-	ratings := s.thresholds.Evaluate(interpret.Measured{DlMbps: res.DlMbpsSteady, UlMbps: res.UlMbpsSteady, RttIdleMs: res.RttIdleP50, RttLoadedMs: res.RttDlP50, JitterMs: res.JitterMs})
-	writeJSON(w, http.StatusOK, map[string]any{"enabled": true, "needs": ratings})
+	measured := interpret.Measured{
+		LatencyMs: res.RttIdleP50, DlLoadedMs: res.RttDlP50, UlLoadedMs: res.RttUlP50,
+		JitterMs: res.JitterMs, PacketLossPct: res.LossIdlePct, DownloadMbps: res.DlMbpsSteady,
+		IdleMeanMs: res.RttIdleMean, DlMeanMs: res.RttDlMean, UlMeanMs: res.RttUlMean,
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"enabled": true, "source": s.thresholds.Source, "needs": s.thresholds.Evaluate(measured), "bufferbloat": s.thresholds.GradeBufferbloat(measured),
+	})
 }
 
 func (s *Server) statRows(r *http.Request) ([]store.StatRow, error) {

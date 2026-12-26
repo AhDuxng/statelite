@@ -99,7 +99,7 @@ paths:
       parameters: [{ $ref: "#/components/parameters/SessionId" }]
       responses:
         "200":
-          description: Usage interpretation (F09), disabled until thresholds have sources
+          description: Usage interpretation (F09) on the Cloudflare AIM scale; enabled false while the feature flag is off
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Insights" }
@@ -782,15 +782,26 @@ components:
       required: [enabled, needs]
       properties:
         enabled: { type: boolean }
+        source: { type: [string, "null"], description: "Where the scoring tables in config/usage-thresholds.yaml come from" }
         needs:
           type: array
+          description: Needs with every input measured; a need that lacks an input is left out
           items:
             type: object
-            required: [key, rating]
+            required: [key, rating, points, basis]
             properties:
-              key: { type: string, enum: [browsing, music, stream4k, videoCall, cloudSync, gaming] }
-              rating: { type: string, enum: [good, fair, poor, unknown] }
-              basis: { type: object, additionalProperties: { type: [number, "null"] } }
+              key: { type: string, enum: [streaming, gaming, videoCall] }
+              rating: { type: string, enum: [bad, poor, average, good, great] }
+              points: { type: integer, description: "Sum of the input points, not below 0; shown only as the rating" }
+              basis: { type: object, description: "Measured value of each input, null when not measured", additionalProperties: { type: [number, "null"] } }
+        bufferbloat:
+          type: [object, "null"]
+          description: Waveform's letter grade of the larger mean latency increase under load; null without both loaded phases
+          required: [grade, increaseMs, source]
+          properties:
+            grade: { type: string, enum: ["A+", A, B, C, D, F] }
+            increaseMs: { type: number, description: "max(rttDlMean, rttUlMean) - rttIdleMean" }
+            source: { type: string }
     HistoryItem:
       type: object
       required: [sessionId, shareId, createdAt, status, nodeId, mode, netLabel, flags]

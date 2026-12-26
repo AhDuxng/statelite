@@ -11,20 +11,19 @@ import { CompareFeature } from '@/features/result/CompareFeature';
 import { InfoList } from '@/features/result/components/InfoList';
 import { NoticeList } from '@/features/result/components/NoticeList';
 import { PendingView } from '@/features/result/components/PendingView';
-import { QoeBlock } from '@/features/result/components/QoeBlock';
 import { ResultHeader } from '@/features/result/components/ResultHeader';
-import { InsightsAside } from '@/features/result/InsightsAside';
 import { loadShare } from '@/features/result/loadShare';
 import { flagKeys, provinceName } from '@/features/result/lib/resultView';
 import { DeleteButton, HidePointToggle } from '@/features/result/OwnerActions';
 import { PendingRefresher } from '@/features/result/PendingRefresher';
+import { ResultExperience } from '@/features/result/ResultExperience';
 import { ResultExport } from '@/features/result/ResultExport';
 import { ResultMetricsPanel } from '@/features/result/ResultMetricsPanel';
 import { ResultPrimary } from '@/features/result/ResultPrimary';
 import { ResultTimeline } from '@/features/result/ResultTimeline';
 import { ShareFeature } from '@/features/result/ShareFeature';
 import { Link } from '@/i18n/navigation';
-import { formatDateTime, formatNumber, formatSeconds } from '@/lib/format';
+import { formatDateTime, formatNumber } from '@/lib/format';
 
 interface PageProps {
   params: Promise<{ locale: string; shareId: string }>;
@@ -67,23 +66,6 @@ async function ResultBody({ result, locale }: { result: SessionResult; locale: s
   const date = formatDateTime(result.createdAt, locale);
   const network = result.netLabel === 'starlink_roaming' ? t('netStarlinkRoaming') : result.netLabel === 'test' ? t('netTestLabel') : t('netStarlinkVn');
   const version = t('versionValue', { engine: result.engineVersion, calc: result.calcVersion });
-
-  const qoe = [];
-  if (typeof m.browseMsMedian === 'number') {
-    qoe.push({ title: t('browse'), value: `${formatSeconds(m.browseMsMedian, locale)} ${common('seconds')}`, note: t('browseNote') });
-  }
-  if (m.streamMaxLevel) {
-    qoe.push({
-      title: t('video'),
-      value: m.streamMaxLevel,
-      note: [
-        t('videoNote', { stalls: m.streamStalls ?? 0 }),
-        typeof m.streamStartupMs === 'number' ? t('videoStartup', { value: formatSeconds(m.streamStartupMs, locale) }) : null,
-      ]
-        .filter(Boolean)
-        .join(' '),
-    });
-  }
 
   const notices = flagKeys(result.flags)
     .filter((key) => t.has(`flags.${key}`))
@@ -145,8 +127,7 @@ async function ResultBody({ result, locale }: { result: SessionResult; locale: s
       />
       <ResultPrimary metrics={m} />
       <NoticeList title={t('flagsH')} items={notices} />
-      {owner ? <InsightsAside sessionId={owner} /> : null}
-      <QoeBlock items={qoe} />
+      <ResultExperience sessionId={owner} metrics={m} />
       <div className={owner ? 'grid items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-12' : ''}>
         <ResultTimeline series={result.series ?? null} />
         {owner ? <CompareFeature sessionId={owner} provinceName={province} /> : null}

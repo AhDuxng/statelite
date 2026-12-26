@@ -164,7 +164,7 @@ func run(logger *slog.Logger) error {
 		AppOrigin: strings.TrimRight(c.AppOrigin, "/"), CookieSecure: strings.HasPrefix(c.AppOrigin, "https://"),
 		TrustedProxies: trusted, Allowlist: allowlist, DefaultNodeRegion: c.DefaultNodeRegion, HeartbeatWindow: c.HeartbeatWindow,
 		RateDevicePerHour: c.RateDevicePerHour, RateIPPerHour: c.RateIPPerHour, AllowHidePoint: c.AllowHidePoint,
-		FeatureInterpret: c.FeatureInterpret && thresholds != nil, EngineVersion: version,
+		FeatureInterpret: c.FeatureInterpret && thresholds.Usable(), EngineVersion: version,
 		EstimateDlMbps: c.EstimateDlMbps, EstimateUlMbps: c.EstimateUlMbps, NodeScheme: c.NodeScheme,
 		RefTargets: refTargets, GoogleClientID: c.GoogleClientID, GoogleClientSecret: c.GoogleClientSecret,
 		AdminEmails: parseEmails(c.AdminEmails), DevLogin: c.AuthDevLogin,

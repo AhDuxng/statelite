@@ -1,21 +1,51 @@
-# Ngưỡng diễn giải theo nhu cầu (F09). CHƯA CÓ NGUỒN: mọi giá trị để null.
-# Không điền số khi chưa có nguồn. Tính năng tắt bằng FEATURE_INTERPRETATION=false cho tới khi chủ dự án duyệt.
-version: 1
+# Diễn giải theo nhu cầu (F09) theo thang điểm Aggregated Internet Measurement (AIM) của Cloudflare.
+# Nguồn: github.com/cloudflare/speedtest, src/config/internalConfig.ts và src/Results/ScoresCalculations.ts
+# (commit 564a2c1, 09/11/2026). Không sửa số ở đây khi nguồn không đổi; đổi nguồn thì tăng version.
+#
+# Cách tính, giữ nguyên của Cloudflare:
+# - Mỗi chỉ số đổi ra điểm: giá trị nhỏ hơn bounds[0] nhận points[0], từ bounds[i-1] tới dưới bounds[i] nhận points[i],
+#   từ mốc cuối trở lên nhận điểm cuối.
+# - Điểm của một nhu cầu là tổng điểm các chỉ số trong inputs, không nhỏ hơn 0.
+# - Tổng điểm xếp vào 5 mức bad, poor, average, good, great theo classBounds cũng bằng quy tắc trên.
+# - Thiếu một chỉ số thì bỏ nhu cầu đó, trừ chỉ số có missing (số điểm dùng khi không đo được).
+#
+# Chỗ khác Cloudflare (ghi ở docs/05-measurement-protocol.md mục 8.6): đơn vị là ms, % và Mbit/s;
+# jitter theo RFC 3550; tốc độ tải xuống là trung bình pha ổn định thay cho phân vị 90.
+version: 2
+provisional: false
+source: https://github.com/cloudflare/speedtest/blob/564a2c1/src/config/internalConfig.ts
+scoring:
+  latencyMs:
+    bounds: [10, 20, 50, 100, 500]
+    points: [20, 10, 5, 0, -10, -20]
+  loadedLatencyIncreaseMs:
+    bounds: [10, 20, 50, 100, 500]
+    points: [20, 10, 5, 0, -10, -20]
+  jitterMs:
+    bounds: [10, 20, 100, 500]
+    points: [10, 5, 0, -10, -20]
+  packetLossPct:
+    bounds: [1, 5, 25, 50]
+    points: [10, 5, 0, -10, -20]
+    missing: 0
+  downloadMbps:
+    bounds: [1, 10, 50, 100]
+    points: [0, 5, 10, 20, 30]
 needs:
-  videoCall:
-    provisional: true
-    source: null          # URL tài liệu tham chiếu
-    minDlMbps: null
-    minUlMbps: null
-    maxRttLoadedMs: null
-    maxJitterMs: null
-  gaming:
-    provisional: true
-    source: null
-    maxRttIdleMs: null
-    maxRttLoadedMs: null
-    maxJitterMs: null
-  stream4k:
-    provisional: true
-    source: null
-    minDlMbps: null
+  - key: streaming
+    inputs: [latencyMs, packetLossPct, downloadMbps, loadedLatencyIncreaseMs]
+    classBounds: [15, 20, 40, 60]
+  - key: gaming
+    inputs: [latencyMs, packetLossPct, loadedLatencyIncreaseMs]
+    classBounds: [5, 15, 25, 30]
+  - key: videoCall
+    inputs: [latencyMs, jitterMs, packetLossPct, loadedLatencyIncreaseMs]
+    classBounds: [5, 15, 25, 40]
+
+# Hạng bufferbloat theo Waveform, mục hỏi đáp "How do you assign letter grades to bufferbloat measurements?"
+# (bản lưu web.archive.org ngày 23/12/2026). Lấy độ trễ trung bình lúc rỗi, rồi mức tăng của độ trễ trung bình khi
+# tải xuống và khi tải lên; mức tăng lớn hơn trong hai chiều xếp hạng theo bounds (ms) bằng quy tắc ở trên.
+bufferbloat:
+  source: https://www.waveform.com/tools/bufferbloat
+  bounds: [5, 30, 60, 200, 400]
+  grades: ["A+", "A", "B", "C", "D", "F"]

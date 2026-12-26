@@ -843,15 +843,29 @@ export interface components {
         };
         Insights: {
             enabled: boolean;
+            /** @description Where the scoring tables in config/usage-thresholds.yaml come from */
+            source?: string | null;
+            /** @description Needs with every input measured; a need that lacks an input is left out */
             needs: {
                 /** @enum {string} */
-                key: "browsing" | "music" | "stream4k" | "videoCall" | "cloudSync" | "gaming";
+                key: "streaming" | "gaming" | "videoCall";
                 /** @enum {string} */
-                rating: "good" | "fair" | "poor" | "unknown";
-                basis?: {
+                rating: "bad" | "poor" | "average" | "good" | "great";
+                /** @description Sum of the input points, not below 0; shown only as the rating */
+                points: number;
+                /** @description Measured value of each input, null when not measured */
+                basis: {
                     [key: string]: number | null;
                 };
             }[];
+            /** @description Waveform's letter grade of the larger mean latency increase under load; null without both loaded phases */
+            bufferbloat?: {
+                /** @enum {string} */
+                grade: "A+" | "A" | "B" | "C" | "D" | "F";
+                /** @description max(rttDlMean, rttUlMean) - rttIdleMean */
+                increaseMs: number;
+                source: string;
+            } | null;
         };
         HistoryItem: {
             /** Format: uuid */
@@ -1384,7 +1398,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Usage interpretation (F09), disabled until thresholds have sources */
+            /** @description Usage interpretation (F09) on the Cloudflare AIM scale; enabled false while the feature flag is off */
             200: {
                 headers: {
                     [name: string]: unknown;

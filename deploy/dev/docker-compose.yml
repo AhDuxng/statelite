@@ -23,6 +23,7 @@ services:
       SESSION_SIGNING_KEY: ${SESSION_SIGNING_KEY:?run stlctl keys gen and export it}
       TEST_ALLOWLIST: 127.0.0.0/8,172.16.0.0/12,192.168.0.0/16
       TRUSTED_PROXIES: 127.0.0.1/32
+      FEATURE_INTERPRETATION: "true"
     depends_on: { postgres: { condition: service_healthy } }
     ports: ["127.0.0.1:18080:8080"]
 
