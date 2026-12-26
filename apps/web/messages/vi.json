@@ -18,13 +18,15 @@
     "home": "Trang chủ Statelite",
     "main": "Điều hướng chính",
     "language": "Ngôn ngữ",
-    "discussions": "Bình luận"
+    "discussions": "Bình luận",
+    "guide": "Hướng dẫn"
   },
   "footer": {
     "privacy": "Quyền riêng tư",
     "guide": "Hướng dẫn đo",
     "about": "Giới thiệu",
-    "notAffiliated": "Không liên kết với SpaceX hay Starlink"
+    "notAffiliated": "Không liên kết với SpaceX hay Starlink",
+    "contact": "Liên hệ"
   },
   "common": {
     "close": "Đóng",
@@ -40,7 +42,8 @@
     "dash": "-",
     "seconds": "s",
     "auto": "tự động",
-    "unknown": "Không rõ"
+    "unknown": "Không rõ",
+    "newTab": "(mở trong tab mới)"
   },
   "phases": {
     "idle": "Độ trễ",
@@ -123,7 +126,8 @@
     "locationSkip": "Đo không cần vị trí",
     "liveTilesAria": "Số liệu trực tiếp",
     "liveJitter": "Dao động (tạm tính)",
-    "liveLoss": "Mất gói (tạm tính)"
+    "liveLoss": "Mất gói (tạm tính)",
+    "guideLink": "Lần đầu đo? Xem hướng dẫn"
   },
   "consent": {
     "h1": "Trước khi đo",
@@ -520,21 +524,29 @@
   },
   "guide": {
     "h1": "Hướng dẫn đo",
-    "lead": "Một phiên đo mất khoảng một phút. Làm theo các bước sau để có kết quả chính xác nhất.",
-    "s1h": "1. Kết nối vào Starlink",
-    "s1": "Dùng Wi-Fi của router Starlink hoặc cáp LAN. Tắt VPN, proxy và dữ liệu di động.",
-    "s2h": "2. Bấm ĐO",
-    "s2": "Statelite tự chọn máy chủ có độ trễ thấp nhất. Lần đầu bạn sẽ thấy màn đồng ý và hai câu hỏi nhanh.",
-    "s3h": "3. Cho phép vị trí",
-    "s3": "Trình duyệt hỏi quyền vị trí của thiết bị đo để đặt điểm trên bản đồ, và tiếp tục lấy vị trí trong lúc đo để chọn lần có sai số nhỏ nhất. Sai số trên 200 m hoặc không cho quyền thì phiên vẫn được đo nhưng không hiện điểm trên bản đồ.",
-    "s4h": "4. Giữ tab mở",
-    "s4": "Không chuyển tab hay khoá màn hình trong lúc đo; phiên bị ẩn tab sẽ không vào thống kê.",
-    "s5h": "5. Xem và chia sẻ kết quả",
-    "s5": "Kết quả hiện sau vài giây. Bạn chia sẻ liên kết, tải CSV hoặc xoá phiên ở trang Lịch sử.",
-    "s6h": "6. Bình luận về kết quả",
-    "s6": "Muốn hỏi hoặc chia sẻ nhận xét về lần đo, bấm \"Bình luận về kết quả này\" trên trang kết quả. Cần đăng nhập bằng tài khoản Google; email hiện cạnh bài để người khác liên hệ, không muốn thì chọn đăng ẩn danh. Bài hiện ở trang Bình luận kèm kết quả đo để người dùng Starlink và người nghiên cứu xem và trả lời.",
+    "lead": "4 bước, khoảng 1 phút.",
     "cta": "Bắt đầu đo",
-    "imgAlt": "Minh hoạ bước đo"
+    "stepsAria": "Các bước đo",
+    "step1h": "Nối vào Starlink",
+    "step1": "Dùng Wi-Fi hoặc cáp LAN của router Starlink. Tắt VPN và dữ liệu di động.",
+    "step2h": "Bấm ĐO",
+    "step2": "Cho phép vị trí nếu muốn hiện trên bản đồ.",
+    "step3h": "Giữ trang mở",
+    "step3": "Đừng chuyển tab hay khoá màn hình khi đang đo.",
+    "step4h": "Xem kết quả",
+    "step4": "Chia sẻ, tải về hoặc đo lại ngay tại đó.",
+    "readH": "Đọc kết quả",
+    "dl": "Xem phim, tải tệp.",
+    "ul": "Gọi video, gửi tệp.",
+    "idle": "Thời gian chờ phản hồi khi mạng rảnh.",
+    "loaded": "Thời gian chờ khi mạng đang bận. Quan trọng khi chơi game, gọi video.",
+    "higher": "Càng cao càng tốt",
+    "lower": "Càng thấp càng tốt",
+    "moreH": "Muốn xem thêm",
+    "goHistory": "Các lần đo của bạn",
+    "goMap": "Kết quả ở nơi khác",
+    "goReports": "Số liệu theo tháng",
+    "goDiscussions": "Hỏi và trao đổi"
   },
   "privacy": {
     "h1": "Quyền riêng tư",
@@ -864,5 +876,10 @@
     "seriesThreads": "Bài mới",
     "seriesComments": "Trả lời mới",
     "colDate": "Ngày"
+  },
+  "contact": {
+    "h": "Liên hệ",
+    "body": "Có câu hỏi hoặc góp ý? Hãy liên hệ Applied AI Lab, Đại học Phenikaa.",
+    "open": "Mở trang Applied AI Lab"
   }
 }

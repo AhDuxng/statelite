@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { ProsePage, ProseSection } from '@/components/content/ProsePage';
-import { primaryButton } from '@/components/ui/buttonStyles';
-import { Link } from '@/i18n/navigation';
+import { ContactSection } from '@/components/content/ContactSection';
+import { GuideView } from '@/features/guide/components/GuideView';
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -14,17 +13,33 @@ export default async function GuidePage({ params }: { params: Promise<{ locale: 
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations('guide');
+  const nav = await getTranslations('nav');
+  const measure = await getTranslations('measure');
   return (
-    <ProsePage title={t('h1')} lead={t('lead')}>
-      <img src="/illustrations/devices.svg" alt={t('imgAlt')} loading="lazy" width={360} height={240} className="h-auto w-full max-w-[360px]" />
-      {(['1', '2', '3', '4', '5', '6'] as const).map((n) => (
-        <ProseSection key={n} title={t(`s${n}h`)}>
-          <p className="m-0">{t(`s${n}`)}</p>
-        </ProseSection>
-      ))}
-      <Link href="/" className={`${primaryButton} self-start`}>
-        {t('cta')}
-      </Link>
-    </ProsePage>
+    <GuideView
+      labels={{
+        h1: t('h1'),
+        lead: t('lead'),
+        cta: t('cta'),
+        stepsAria: t('stepsAria'),
+        startLabel: measure('start'),
+        readH: t('readH'),
+        moreH: t('moreH'),
+      }}
+      steps={([1, 2, 3, 4] as const).map((number) => ({ number, title: t(`step${number}h`), text: t(`step${number}`) }))}
+      metrics={[
+        { name: measure('dl'), meaning: t('dl'), better: t('higher') },
+        { name: measure('ul'), meaning: t('ul'), better: t('higher') },
+        { name: measure('rttIdle'), meaning: t('idle'), better: t('lower') },
+        { name: measure('rttLoaded'), meaning: t('loaded'), better: t('lower') },
+      ]}
+      links={[
+        { href: '/history', label: nav('history'), text: t('goHistory') },
+        { href: '/map', label: nav('map'), text: t('goMap') },
+        { href: '/reports', label: nav('reports'), text: t('goReports') },
+        { href: '/discussions', label: nav('discussions'), text: t('goDiscussions') },
+      ]}
+      contact={<ContactSection />}
+    />
   );
 }

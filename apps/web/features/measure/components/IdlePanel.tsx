@@ -1,3 +1,4 @@
+import { Link } from '@/i18n/navigation';
 import { Gauge } from './Gauge';
 
 interface IdlePanelProps {
@@ -5,11 +6,12 @@ interface IdlePanelProps {
   startLabel: string;
   startAria: string;
   hint: string;
+  guideLabel: string;
   disabled: boolean;
   onStart: () => void;
 }
 
-export function IdlePanel({ gaugeLabel, startLabel, startAria, hint, disabled, onStart }: IdlePanelProps) {
+export function IdlePanel({ gaugeLabel, startLabel, startAria, hint, guideLabel, disabled, onStart }: IdlePanelProps) {
   return (
     <div className="flex flex-1 animate-fade-in flex-col items-center justify-center gap-7">
       <div className="flex w-full justify-center">
@@ -26,6 +28,9 @@ export function IdlePanel({ gaugeLabel, startLabel, startAria, hint, disabled, o
           <span className="absolute inset-x-0 bottom-1.5 text-center text-[13px] text-muted">{hint}</span>
         </Gauge>
       </div>
+      <Link href="/guide" className="text-[15px]">
+        {guideLabel}
+      </Link>
     </div>
   );
 }

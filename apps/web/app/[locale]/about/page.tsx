@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { ContactSection } from '@/components/content/ContactSection';
 import { ProsePage } from '@/components/content/ProsePage';
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -20,6 +21,7 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
         <p className="m-0">{t('p2')}</p>
         <p className="m-0">{t('p3')}</p>
       </div>
+      <ContactSection />
     </ProsePage>
   );
 }

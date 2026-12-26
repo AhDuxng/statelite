@@ -246,6 +246,7 @@ export function MeasurePanel() {
         startLabel={t('start')}
         startAria={t('startAria')}
         hint={measurement.error === 'aborted' ? t('aborted') : t('startHint', { seconds })}
+        guideLabel={t('guideLink')}
         disabled={!ready && !nodeSelection.failed}
         onStart={requestStart}
       />

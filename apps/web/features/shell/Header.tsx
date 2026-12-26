@@ -15,6 +15,7 @@ const navRoutes = [
   { href: '/reports', key: 'reports' },
   { href: '/history', key: 'history' },
   { href: '/discussions', key: 'discussions' },
+  { href: '/guide', key: 'guide' },
 ] as const;
 
 function isActive(pathname: string, href: string): boolean {

@@ -18,13 +18,15 @@
     "home": "Statelite home",
     "main": "Main navigation",
     "language": "Language",
-    "discussions": "Discussions"
+    "discussions": "Discussions",
+    "guide": "Guide"
   },
   "footer": {
     "privacy": "Privacy",
     "guide": "How to test",
     "about": "About",
-    "notAffiliated": "Not affiliated with SpaceX or Starlink"
+    "notAffiliated": "Not affiliated with SpaceX or Starlink",
+    "contact": "Contact"
   },
   "common": {
     "close": "Close",
@@ -40,7 +42,8 @@
     "dash": "-",
     "seconds": "s",
     "auto": "automatic",
-    "unknown": "Unknown"
+    "unknown": "Unknown",
+    "newTab": "(opens in a new tab)"
   },
   "phases": {
     "idle": "Latency",
@@ -123,7 +126,8 @@
     "locationSkip": "Test without location",
     "liveTilesAria": "Live figures",
     "liveJitter": "Jitter (so far)",
-    "liveLoss": "Packet loss (so far)"
+    "liveLoss": "Packet loss (so far)",
+    "guideLink": "First time? See the guide"
   },
   "consent": {
     "h1": "Before the test",
@@ -520,21 +524,29 @@
   },
   "guide": {
     "h1": "How to test",
-    "lead": "A test takes about a minute. Follow these steps for the most accurate result.",
-    "s1h": "1. Connect to Starlink",
-    "s1": "Use the Starlink router Wi-Fi or Ethernet. Turn off VPN, proxy and mobile data.",
-    "s2h": "2. Press GO",
-    "s2": "Statelite picks the server with the lowest latency. The first time you will see a consent screen and two quick questions.",
-    "s3h": "3. Allow location",
-    "s3": "The browser asks for your device's location to place your point on the map, and keeps reading it during the test to keep the most accurate fix. If accuracy is worse than 200 m or you decline, the test still runs but does not show as a point.",
-    "s4h": "4. Keep the tab open",
-    "s4": "Do not switch tabs or lock the screen during the test; hidden-tab tests are excluded from statistics.",
-    "s5h": "5. View and share",
-    "s5": "The result appears within seconds. Share the link, download CSV or delete the test from History.",
-    "s6h": "6. Discuss your result",
-    "s6": "To ask about a test or share notes, press \"Discuss this result\" on the result page. You sign in with a Google account; your email appears next to the post so others can reach you, or post anonymously. Posts appear on the Discussions page with the test result so Starlink users and researchers can read and reply.",
-    "cta": "Start a test",
-    "imgAlt": "Test step illustration"
+    "lead": "4 steps, about 1 minute.",
+    "cta": "Start testing",
+    "stepsAria": "Test steps",
+    "step1h": "Connect to Starlink",
+    "step1": "Use the Starlink router's Wi-Fi or a LAN cable. Turn off VPN and mobile data.",
+    "step2h": "Press GO",
+    "step2": "Allow location if you want to appear on the map.",
+    "step3h": "Keep the page open",
+    "step3": "Do not switch tabs or lock the screen during the test.",
+    "step4h": "See the result",
+    "step4": "Share it, download it or test again right there.",
+    "readH": "Reading the result",
+    "dl": "Watching video, downloading files.",
+    "ul": "Video calls, sending files.",
+    "idle": "Time to get a reply when the link is idle.",
+    "loaded": "Waiting time when the link is busy. Matters for games and video calls.",
+    "higher": "Higher is better",
+    "lower": "Lower is better",
+    "moreH": "Find more",
+    "goHistory": "Your past tests",
+    "goMap": "Results elsewhere",
+    "goReports": "Monthly figures",
+    "goDiscussions": "Ask and discuss"
   },
   "privacy": {
     "h1": "Privacy",
@@ -864,5 +876,10 @@
     "seriesThreads": "New posts",
     "seriesComments": "New replies",
     "colDate": "Date"
+  },
+  "contact": {
+    "h": "Contact",
+    "body": "Questions or feedback? Contact the Applied AI Lab, Phenikaa University.",
+    "open": "Open the Applied AI Lab website"
   }
 }
