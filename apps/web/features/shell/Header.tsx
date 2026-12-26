@@ -13,6 +13,7 @@ const navRoutes = [
   { href: '/dashboard', key: 'dashboard' },
   { href: '/map', key: 'map' },
   { href: '/reports', key: 'reports' },
+  { href: '/network', key: 'network' },
   { href: '/history', key: 'history' },
   { href: '/discussions', key: 'discussions' },
   { href: '/guide', key: 'guide' },

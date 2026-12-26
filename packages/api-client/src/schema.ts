@@ -276,6 +276,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/network": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getNetwork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/me": {
         parameters: {
             query?: never;
@@ -950,6 +966,53 @@ export interface components {
                 ulMbps?: number | null;
                 rttMs?: number | null;
             }[];
+        };
+        NetworkPrefix: {
+            /** @description CIDR block as published in the geofeed */
+            prefix: string;
+            /** @enum {integer} */
+            family: 4 | 6;
+            region?: string | null;
+            city?: string | null;
+            pop?: string | null;
+            /**
+             * Format: date-time
+             * @description When this service first saw the block; with baseline true the block was already there when tracking began
+             */
+            firstSeen?: string | null;
+            baseline: boolean;
+        };
+        NetworkChange: {
+            /** Format: date-time */
+            observedAt: string;
+            /** @enum {string} */
+            kind: "added" | "removed" | "changed";
+            prefix: string;
+            /** @enum {integer} */
+            family: 4 | 6;
+            country: string;
+            region?: string | null;
+            city?: string | null;
+            pop?: string | null;
+            prevCountry?: string | null;
+            prevRegion?: string | null;
+            prevCity?: string | null;
+            prevPop?: string | null;
+        };
+        Network: {
+            country: string;
+            /**
+             * Format: date-time
+             * @description Last time the geofeed was fetched
+             */
+            snapshotAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Date of the first snapshot this service compared against
+             */
+            trackedSince?: string | null;
+            prefixes: components["schemas"]["NetworkPrefix"][];
+            changes: components["schemas"]["NetworkChange"][];
         };
         Heartbeat: {
             version?: string;
@@ -1663,6 +1726,26 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
+        };
+    };
+    getNetwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Starlink address blocks for Vietnam in the latest geofeed snapshot and the logged changes, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Network"];
+                };
+            };
         };
     };
     getAuthMe: {

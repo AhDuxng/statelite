@@ -226,6 +226,15 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Report" }
         "404": { $ref: "#/components/responses/Error" }
+  /v1/network:
+    get:
+      operationId: getNetwork
+      responses:
+        "200":
+          description: Starlink address blocks for Vietnam in the latest geofeed snapshot and the logged changes, newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Network" }
   /v1/auth/me:
     get:
       operationId: getAuthMe
@@ -907,6 +916,42 @@ components:
               dlMbps: { type: [number, "null"] }
               ulMbps: { type: [number, "null"] }
               rttMs: { type: [number, "null"] }
+    NetworkPrefix:
+      type: object
+      required: [prefix, family, baseline]
+      properties:
+        prefix: { type: string, description: "CIDR block as published in the geofeed" }
+        family: { type: integer, enum: [4, 6] }
+        region: { type: [string, "null"] }
+        city: { type: [string, "null"] }
+        pop: { type: [string, "null"] }
+        firstSeen: { type: [string, "null"], format: date-time, description: "When this service first saw the block; with baseline true the block was already there when tracking began" }
+        baseline: { type: boolean }
+    NetworkChange:
+      type: object
+      required: [observedAt, kind, prefix, family, country]
+      properties:
+        observedAt: { type: string, format: date-time }
+        kind: { type: string, enum: [added, removed, changed] }
+        prefix: { type: string }
+        family: { type: integer, enum: [4, 6] }
+        country: { type: string }
+        region: { type: [string, "null"] }
+        city: { type: [string, "null"] }
+        pop: { type: [string, "null"] }
+        prevCountry: { type: [string, "null"] }
+        prevRegion: { type: [string, "null"] }
+        prevCity: { type: [string, "null"] }
+        prevPop: { type: [string, "null"] }
+    Network:
+      type: object
+      required: [country, prefixes, changes]
+      properties:
+        country: { type: string }
+        snapshotAt: { type: [string, "null"], format: date-time, description: "Last time the geofeed was fetched" }
+        trackedSince: { type: [string, "null"], format: date-time, description: "Date of the first snapshot this service compared against" }
+        prefixes: { type: array, items: { $ref: "#/components/schemas/NetworkPrefix" } }
+        changes: { type: array, items: { $ref: "#/components/schemas/NetworkChange" } }
     Heartbeat:
       type: object
       properties:

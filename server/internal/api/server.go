@@ -153,6 +153,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/methodology", s.handleMethodology)
 	mux.HandleFunc("GET /v1/reports", s.handleReports)
 	mux.HandleFunc("GET /v1/reports/{period}", s.handleReport)
+	mux.HandleFunc("GET /v1/network", s.handleNetwork)
 
 	mux.HandleFunc("GET /v1/auth/me", s.handleAuthMe)
 	mux.HandleFunc("DELETE /v1/auth/me", s.handleDeleteAccount)

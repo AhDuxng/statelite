@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/netip"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -183,87 +182,6 @@ func (s *Store) NodeKeyHash(ctx context.Context, id string) ([]byte, error) {
 func (s *Store) RecordHeartbeat(ctx context.Context, id string, payload json.RawMessage) error {
 	_, err := s.pool.Exec(ctx, `UPDATE node SET last_heartbeat = $2, last_seen_at = now() WHERE id = $1`, id, payload)
 	return err
-}
-
-type GeofeedPrefix struct {
-	Prefix  netip.Prefix
-	Country string
-	Region  string
-	City    string
-	Pop     string
-}
-
-func (s *Store) LatestGeofeed(ctx context.Context) (int64, []GeofeedPrefix, error) {
-	var id int64
-	err := s.pool.QueryRow(ctx, `SELECT id FROM geofeed_snapshot ORDER BY fetched_at DESC LIMIT 1`).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, nil, nil
-	}
-	if err != nil {
-		return 0, nil, err
-	}
-	rows, err := s.pool.Query(ctx, `SELECT prefix, country, coalesce(region, ''), coalesce(city, ''), coalesce(pop, '') FROM geofeed_prefix WHERE snapshot_id = $1`, id)
-	if err != nil {
-		return 0, nil, err
-	}
-	defer rows.Close()
-	var out []GeofeedPrefix
-	for rows.Next() {
-		var p GeofeedPrefix
-		if err := rows.Scan(&p.Prefix, &p.Country, &p.Region, &p.City, &p.Pop); err != nil {
-			return 0, nil, err
-		}
-		out = append(out, p)
-	}
-	return id, out, rows.Err()
-}
-
-func (s *Store) SaveGeofeed(ctx context.Context, feed, pops []byte, feedSum, popsSum [32]byte, prefixes []GeofeedPrefix) (int64, bool, error) {
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return 0, false, err
-	}
-	defer tx.Rollback(ctx) //nolint:errcheck
-	var id int64
-	err = tx.QueryRow(ctx, `
-		INSERT INTO geofeed_snapshot (fetched_at, feed_sha256, pops_sha256, feed_csv, pops_csv)
-		VALUES (now(), $1, $2, $3, $4)
-		ON CONFLICT (feed_sha256, pops_sha256) DO NOTHING RETURNING id`, feedSum[:], popsSum[:], feed, pops).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		_, err = tx.Exec(ctx, `UPDATE geofeed_snapshot SET fetched_at = now() WHERE feed_sha256 = $1 AND pops_sha256 = $2`, feedSum[:], popsSum[:])
-		if err != nil {
-			return 0, false, err
-		}
-		return 0, false, tx.Commit(ctx)
-	}
-	if err != nil {
-		return 0, false, err
-	}
-	rows := make([][]any, len(prefixes))
-	for i, p := range prefixes {
-		rows[i] = []any{id, p.Prefix, p.Country, nullable(p.Region), nullable(p.City), nullable(p.Pop)}
-	}
-	if _, err := tx.CopyFrom(ctx, pgx.Identifier{"geofeed_prefix"}, []string{"snapshot_id", "prefix", "country", "region", "city", "pop"}, pgx.CopyFromRows(dedupe(rows))); err != nil {
-		return 0, false, fmt.Errorf("copy prefixes: %w", err)
-	}
-	if _, err := tx.Exec(ctx, `DELETE FROM geofeed_snapshot WHERE id NOT IN (SELECT id FROM geofeed_snapshot ORDER BY fetched_at DESC LIMIT 30)`); err != nil {
-		return 0, false, err
-	}
-	return id, true, tx.Commit(ctx)
-}
-
-func dedupe(rows [][]any) [][]any {
-	seen := map[netip.Prefix]bool{}
-	out := rows[:0]
-	for _, r := range rows {
-		p := r[1].(netip.Prefix)
-		if seen[p] {
-			continue
-		}
-		seen[p] = true
-		out = append(out, r)
-	}
-	return out
 }
 
 func nullable(s string) *string {
