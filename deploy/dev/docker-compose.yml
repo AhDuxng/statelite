@@ -14,7 +14,7 @@ services:
     environment: { POSTGRES_USER: statelite, POSTGRES_PASSWORD: devpass, POSTGRES_DB: statelite }
     volumes: [pgdata:/var/lib/postgresql]
     ports: ["127.0.0.1:15432:5432"]
-    healthcheck: { test: ["CMD-SHELL", "pg_isready -U statelite -d statelite"], interval: 3s, retries: 20 }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U statelite -d statelite"], interval: 3s, retries: 20 }
 
   api:
     build: { context: ../.., dockerfile: server/Dockerfile, target: api }
