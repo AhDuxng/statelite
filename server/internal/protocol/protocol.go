@@ -5,7 +5,7 @@ import "time"
 const (
 	Version     = 1
 	SpoolFormat = 1
-	CalcVersion = 4
+	CalcVersion = 5
 )
 
 type Params struct {

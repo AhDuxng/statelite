@@ -7,6 +7,7 @@ import { LatencyPath } from '@/components/charts/LatencyPath';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { formatMs, formatNumber, formatSpeed } from '@/lib/format';
 import { latencyShares, popCity } from '@/lib/latencyPath';
+import { DownloadLimit } from './components/DownloadLimit';
 import { LossDirection } from './components/LossDirection';
 import { QualityTable } from './components/QualityTable';
 
@@ -20,11 +21,15 @@ export function ResultMetricsPanel({ metrics, pop, server }: { metrics: Metrics;
   const speed = (value: number | null | undefined) => formatSpeed(value, unit, locale);
   const ms = (value: number | null | undefined) => formatMs(value, locale);
   const pct = (value: number | null | undefined) => (value == null ? common('dash') : formatNumber(value, locale, 1));
+  const share = (value: number) => `${formatNumber(value, locale, 0)}%`;
   const access = metrics.accessRttMs;
   const ground = metrics.popRttMs;
   const city = popCity(pop);
   const popSub = [pop, city ? pathT(`popCities.${city}`) : null].filter(Boolean).join(' - ') || pathT('popSub');
   const shares = access != null && ground != null ? latencyShares(access, ground) : null;
+  const network = metrics.dlLimitNetworkPct;
+  const receiver = metrics.dlLimitReceiverPct ?? 0;
+  const sender = metrics.dlLimitSenderPct ?? 0;
   return (
     <>
       {access != null && ground != null && shares ? (
@@ -59,6 +64,16 @@ export function ResultMetricsPanel({ metrics, pop, server }: { metrics: Metrics;
           ]}
         />
         <div className="grid items-start gap-x-12 gap-y-6 md:grid-cols-2">
+          {network != null ? (
+            <DownloadLimit
+              title={t('dlLimitH')}
+              shares={[
+                { label: t('limitNetwork'), share: network, valueText: share(network) },
+                { label: t('limitReceiver'), share: receiver, valueText: share(receiver) },
+                { label: t('limitSender'), share: sender, valueText: share(sender) },
+              ]}
+            />
+          ) : null}
           {metrics.lossDownPct != null ? (
             <LossDirection
               title={t('lossDirectionH')}
@@ -75,6 +90,7 @@ export function ResultMetricsPanel({ metrics, pop, server }: { metrics: Metrics;
           <p className="m-0">{t('p90Note')}</p>
           <p className="m-0">{t('jitterNote')}</p>
           <p className="m-0">{t('pdvNote')}</p>
+          {network != null ? <p className="m-0">{t('dlLimitNote')}</p> : null}
           {metrics.lossDownPct != null ? <p className="m-0">{t('lossDirectionNote')}</p> : null}
         </Disclosure>
       </div>

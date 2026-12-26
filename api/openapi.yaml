@@ -669,6 +669,7 @@ components:
         ulMbpsP10: { type: [number, "null"] }
         ulMbpsP90: { type: [number, "null"] }
         rttIdleMin: { type: [number, "null"] }
+        rttIdleMean: { type: [number, "null"], description: "Mean RTT of the idle probes, the unloaded baseline of the bufferbloat grade" }
         rttIdleP50: { type: [number, "null"] }
         rttIdleP95: { type: [number, "null"] }
         rttDlP50: { type: [number, "null"] }
@@ -692,6 +693,9 @@ components:
         popRttMs: { type: [number, "null"], description: "Min RTT node to the deepest AS14593 router answering a TTL-limited probe (terrestrial segment)" }
         accessRttMs: { type: [number, "null"], description: "rttIdleMin minus popRttMs: device to Starlink PoP through LAN, dish and satellite" }
         tcpEfficiencyPctDl: { type: [number, "null"] }
+        dlLimitNetworkPct: { type: [number, "null"], description: "Share of the download window the node's TCP sender was held back by the path alone (tcpi_busy_time minus the two below); the three shares add up to 100" }
+        dlLimitReceiverPct: { type: [number, "null"], description: "Share held back by the receive window of the device (tcpi_rwnd_limited)" }
+        dlLimitSenderPct: { type: [number, "null"], description: "Share held back by the node: send buffer too small (tcpi_sndbuf_limited) or nothing queued" }
         dlStreamsUsed: { type: [integer, "null"] }
         ulStreamsUsed: { type: [integer, "null"] }
         browseMsMedian: { type: [number, "null"] }

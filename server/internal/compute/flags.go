@@ -8,7 +8,7 @@ import (
 	"github.com/statelite/statelite/server/internal/stats"
 )
 
-func flags(sp *protocol.Spool, idx *index, phases map[string]window) []string {
+func flags(sp *protocol.Spool, idx *index, phases map[string]window, limits *limitShares) []string {
 	prm := sp.Header.Prm
 	set := map[string]bool{}
 	dl, ul := phases[protocol.PhaseDownload], phases[protocol.PhaseUpload]
@@ -24,7 +24,7 @@ func flags(sp *protocol.Spool, idx *index, phases map[string]window) []string {
 	if tunnelSuspect(sp.Conns) {
 		set["tunnel_suspect"] = true
 	}
-	if dl.ok && receiverLimited(idx, dl) {
+	if limits != nil && limits.receiverPct > receiverLimitPct {
 		set["receiver_limited"] = true
 	}
 	for _, name := range protocol.PhasesForMode(sp.Header.Mode) {
@@ -102,19 +102,4 @@ func tunnelSuspect(conns []protocol.ConnRecord) bool {
 		}
 	}
 	return len(mss) > 0 && stats.Median(mss) < tunnelMssMin
-}
-
-func receiverLimited(idx *index, w window) bool {
-	conns := idx.conns("dl")
-	if len(conns) == 0 || w.duration() <= 0 {
-		return false
-	}
-	limited := 0.0
-	for _, c := range conns {
-		s := idx.samples[c]
-		f := func(r protocol.TCPRecord) float64 { return float64(r.RwndLimitedUs) }
-		limited += counterAt(s, w.end, f) - counterAt(s, w.start, f)
-	}
-	share := limited / 1e6 / (w.duration() * float64(len(conns))) * 100
-	return share > receiverLimitPct
 }

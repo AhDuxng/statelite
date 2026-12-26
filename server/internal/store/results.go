@@ -26,8 +26,9 @@ func (s *Store) SaveResult(ctx context.Context, sid string, r compute.Result) er
 			buffer_delay_pct_dl, buffer_delay_pct_ul, jitter_ms, pdv_ms, probe_loss_pct, tcp_efficiency_pct_dl,
 			dl_streams_used, ul_streams_used, browse_ms_median, stream_startup_ms, stream_stalls, stream_stall_ms,
 			stream_max_level, stream_native_hls, data_used_mb, series,
-			loss_idle_pct, loss_dl_pct, loss_ul_pct, loss_down_pct, loss_up_pct, pop_rtt_ms, access_rtt_ms, computed_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43,$44,$45, now())
+			loss_idle_pct, loss_dl_pct, loss_ul_pct, loss_down_pct, loss_up_pct, pop_rtt_ms, access_rtt_ms,
+			dl_limit_network_pct, dl_limit_receiver_pct, dl_limit_sender_pct, rtt_idle_mean, computed_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43,$44,$45,$46,$47,$48,$49, now())
 		ON CONFLICT (session_id) DO UPDATE SET calc_version = EXCLUDED.calc_version, cc_algo = EXCLUDED.cc_algo,
 			is_full_test = EXCLUDED.is_full_test, flags = EXCLUDED.flags,
 			dl_mbps_mean = EXCLUDED.dl_mbps_mean, dl_mbps_steady = EXCLUDED.dl_mbps_steady, dl_mbps_p10 = EXCLUDED.dl_mbps_p10, dl_mbps_p90 = EXCLUDED.dl_mbps_p90,
@@ -45,14 +46,16 @@ func (s *Store) SaveResult(ctx context.Context, sid string, r compute.Result) er
 			series = EXCLUDED.series, loss_idle_pct = EXCLUDED.loss_idle_pct, loss_dl_pct = EXCLUDED.loss_dl_pct,
 			loss_ul_pct = EXCLUDED.loss_ul_pct, loss_down_pct = EXCLUDED.loss_down_pct, loss_up_pct = EXCLUDED.loss_up_pct,
 			pop_rtt_ms = EXCLUDED.pop_rtt_ms, access_rtt_ms = EXCLUDED.access_rtt_ms,
-			computed_at = now()`,
+			dl_limit_network_pct = EXCLUDED.dl_limit_network_pct, dl_limit_receiver_pct = EXCLUDED.dl_limit_receiver_pct,
+			dl_limit_sender_pct = EXCLUDED.dl_limit_sender_pct, rtt_idle_mean = EXCLUDED.rtt_idle_mean, computed_at = now()`,
 		sid, r.CalcVersion, r.CcAlgo, r.IsFullTest, r.Flags,
 		r.DlMbpsMean, r.DlMbpsSteady, r.DlMbpsP10, r.DlMbpsP90, r.UlMbpsMean, r.UlMbpsSteady, r.UlMbpsP10, r.UlMbpsP90,
 		r.RttIdleMin, r.RttIdleP50, r.RttIdleP95, r.RttDlP50, r.RttDlP95, r.RttDlMean, r.RttUlP50, r.RttUlP95, r.RttUlMean,
 		r.BufferDelayPctDl, r.BufferDelayPctUl, r.JitterMs, r.PdvMs, r.ProbeLossPct, r.TCPEfficiencyPctDl,
 		r.DlStreamsUsed, r.UlStreamsUsed, r.BrowseMsMedian, r.StreamStartupMs, r.StreamStalls, r.StreamStallMs,
 		r.StreamMaxLevel, r.StreamNativeHls, r.DataUsedMb, series,
-		r.LossIdlePct, r.LossDlPct, r.LossUlPct, r.LossDownPct, r.LossUpPct, r.PopRttMs, r.AccessRttMs)
+		r.LossIdlePct, r.LossDlPct, r.LossUlPct, r.LossDownPct, r.LossUpPct, r.PopRttMs, r.AccessRttMs,
+		r.DlLimitNetworkPct, r.DlLimitReceiverPct, r.DlLimitSenderPct, r.RttIdleMean)
 	if err != nil {
 		return fmt.Errorf("insert result: %w", err)
 	}

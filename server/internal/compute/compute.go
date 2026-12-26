@@ -23,6 +23,7 @@ type Result struct {
 	UlMbpsP10          *float64
 	UlMbpsP90          *float64
 	RttIdleMin         *float64
+	RttIdleMean        *float64
 	RttIdleP50         *float64
 	RttIdleP95         *float64
 	RttDlP50           *float64
@@ -44,6 +45,9 @@ type Result struct {
 	PopRttMs           *float64
 	AccessRttMs        *float64
 	TCPEfficiencyPctDl *float64
+	DlLimitNetworkPct  *float64
+	DlLimitReceiverPct *float64
+	DlLimitSenderPct   *float64
 	DlStreamsUsed      *int
 	UlStreamsUsed      *int
 	BrowseMsMedian     *float64
@@ -89,10 +93,15 @@ func Compute(sp *protocol.Spool) Result {
 	skipUs := int64(prm.SteadySkipMs) * 1000
 	dl, ul := phases[protocol.PhaseDownload], phases[protocol.PhaseUpload]
 
+	var limits *limitShares
 	if dl.ok {
 		r.DlMbpsMean, r.DlMbpsSteady, r.DlMbpsP10, r.DlMbpsP90 = throughput(idx, "dl", dl, skipUs, bytesAcked)
 		r.DlStreamsUsed = ptr(idx.countRole("dl"))
 		r.TCPEfficiencyPctDl = tcpEfficiency(idx, dl)
+		limits = downloadLimits(idx, dl)
+	}
+	if limits != nil {
+		r.DlLimitNetworkPct, r.DlLimitReceiverPct, r.DlLimitSenderPct = &limits.networkPct, &limits.receiverPct, &limits.senderPct
 	}
 	if ul.ok {
 		r.UlMbpsMean, r.UlMbpsSteady, r.UlMbpsP10, r.UlMbpsP90 = throughput(idx, "ul", ul, skipUs, bytesReceived)
@@ -104,7 +113,7 @@ func Compute(sp *protocol.Spool) Result {
 	pathMetrics(&r, sp)
 	clientMetrics(&r, sp.Client)
 	r.DataUsedMb = dataUsedMb(idx, sp.HTTP)
-	r.Flags = flags(sp, idx, phases)
+	r.Flags = flags(sp, idx, phases, limits)
 	r.IsFullTest = protocol.IsStatsMode(sp.Header.Mode) && !slices.Contains(r.Flags, "partial")
 	r.Series = buildSeries(sp, idx, phases, probeTimeoutUs)
 	return r

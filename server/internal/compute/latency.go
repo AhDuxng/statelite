@@ -53,6 +53,7 @@ func latency(r *Result, probes []protocol.ProbeRecord, phases map[string]window,
 	idle := received(byPhase[protocol.PhaseIdle], math.MinInt64, math.MaxInt64)
 	if len(idle) > 0 {
 		r.RttIdleMin = finite(stats.Min(idle))
+		r.RttIdleMean = finite(stats.Mean(idle))
 		r.RttIdleP50 = finite(stats.Quantile(0.5, idle))
 		r.RttIdleP95 = finite(stats.Quantile(0.95, idle))
 	}

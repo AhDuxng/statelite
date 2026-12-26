@@ -715,6 +715,8 @@ export interface components {
             ulMbpsP10?: number | null;
             ulMbpsP90?: number | null;
             rttIdleMin?: number | null;
+            /** @description Mean RTT of the idle probes, the unloaded baseline of the bufferbloat grade */
+            rttIdleMean?: number | null;
             rttIdleP50?: number | null;
             rttIdleP95?: number | null;
             rttDlP50?: number | null;
@@ -747,6 +749,12 @@ export interface components {
             /** @description rttIdleMin minus popRttMs: device to Starlink PoP through LAN, dish and satellite */
             accessRttMs?: number | null;
             tcpEfficiencyPctDl?: number | null;
+            /** @description Share of the download window the node's TCP sender was held back by the path alone (tcpi_busy_time minus the two below); the three shares add up to 100 */
+            dlLimitNetworkPct?: number | null;
+            /** @description Share held back by the receive window of the device (tcpi_rwnd_limited) */
+            dlLimitReceiverPct?: number | null;
+            /** @description Share held back by the node: send buffer too small (tcpi_sndbuf_limited) or nothing queued */
+            dlLimitSenderPct?: number | null;
             dlStreamsUsed?: number | null;
             ulStreamsUsed?: number | null;
             browseMsMedian?: number | null;
