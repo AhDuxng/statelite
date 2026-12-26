@@ -23,4 +23,4 @@ minimumReleaseAgeExclude:
 allowBuilds:
   '@parcel/watcher': false
   '@swc/core': false
-  core-js: set this to true or false
+  core-js: false
