@@ -1,73 +1,71 @@
 # Statelite
 
-Statelite là trang đo chất lượng mạng Starlink tại Việt Nam: tốc độ, độ trễ, mất gói, và bản đồ, báo cáo, biểu đồ dựng từ kết quả đo của người dùng.
+Statelite is a Starlink-only speed test for Vietnam. It measures speed, latency and packet loss, and turns users' results into maps, reports and charts.
 
-Trang đang chạy: <https://statelite.duxng.io.vn>
+Live site: <https://statelite.duxng.io.vn/en> (English and Vietnamese)
 
-*Statelite is a Starlink-only speed test for Vietnam. Speed and latency are measured by the server, not reported by the browser. The site is available in Vietnamese and English.*
+Statelite is not affiliated with SpaceX or Starlink.
 
-Statelite không liên kết với SpaceX hay Starlink.
+## Features
 
-## Tính năng
-
-| Trang | Nội dung |
+| Page | What it does |
 |---|---|
-| Đo tốc độ | Tải xuống, tải lên, độ trễ lúc rảnh và lúc tải, jitter, mất gói theo từng chiều. Có thể đo thêm duyệt web và xem video. |
-| Kết quả | Mỗi lần đo có một liên kết chia sẻ, kèm biểu đồ theo thời gian, lý do tốc độ tải xuống bị giới hạn, đánh giá cho xem video, chơi game, gọi video và hạng bufferbloat. |
-| Dashboard | Tổng hợp mới nhất, theo dõi trực tiếp các lần mạng gián đoạn, vệ tinh đang ở trên bầu trời. |
-| Biểu đồ | Phân bố và thay đổi theo thời gian của chính bạn, của một tỉnh hoặc của một quốc gia. |
-| Bản đồ | Điểm đo và số liệu theo tỉnh, theo quốc gia. |
-| Báo cáo | Bảng số liệu theo tỉnh, đặt cạnh số liệu Starlink tự công bố. |
-| Mạng lưới | Các dải IP Starlink công bố cho Việt Nam và thay đổi theo ngày. |
-| Bình luận | Chia sẻ kết quả đo kèm nhận xét. Cần đăng nhập Google để viết, không cần để đọc. |
+| Speed test | Measures download, upload, idle and loaded latency, jitter, and packet loss in each direction. Browsing and video tests are optional. |
+| Result | Gives every test a share link, with charts over time, what limited the download speed, ratings for video streaming, gaming and video calls, and a bufferbloat grade. |
+| Dashboard | Shows the latest aggregates, a live monitor for connection interruptions, and the satellites currently overhead. |
+| Charts | Shows distributions and changes over time for your own tests, a province or a country. |
+| Map | Shows test points, with figures by province and by country. |
+| Reports | Lists figures by province, next to the figures Starlink publishes. |
+| Network | Lists the IP blocks Starlink publishes for Vietnam and how they change day by day. |
+| Discussions | Lets users share a result with comments. Posting needs a Google sign-in; reading does not. |
 
-Chỉ kết nối Starlink mới đo được. Máy chủ nhận biết bằng danh sách IP do Starlink công bố.
+Tests only run on a Starlink connection. The server recognises one by the IP list Starlink publishes.
 
-## Một lần đo diễn ra thế nào
+## How a test works
 
-Mọi con số tốc độ và độ trễ đều do máy chủ đo (node) ghi lại, không lấy số do trình duyệt tự báo.
+All speed and latency figures are recorded by the measurement server (the node). Figures reported by the browser are not used for them.
 
-1. API kiểm tra IP có thuộc Starlink không, rồi cấp một mã phiên dùng một lần, hết hạn sau 120 giây.
-2. **Lúc rảnh, 6 giây:** node gửi 60 gói thăm dò qua WebSocket để đo độ trễ nền.
-3. **Tải xuống, 15 giây:** 8 kết nối song song. Node vẫn đo độ trễ mỗi 100 ms và đọc bộ đếm TCP của nhân Linux.
-4. **Tải lên, 15 giây:** 16 kết nối song song, cũng đo độ trễ cùng lúc.
-5. Trong cả ba bước trên, node gửi gói UDP qua WebRTC mỗi 5 ms để đo mất gói và biến thiên độ trễ.
-6. Node lưu dữ liệu thô xuống đĩa rồi gửi về máy chủ trung tâm. Worker tính kết quả từ dữ liệu thô đó, nên khi đổi công thức có thể tính lại các lần đo cũ.
+1. The API checks that the IP belongs to Starlink, then issues a single-use session token that expires after 120 seconds.
+2. **Idle, 6 seconds:** the node sends 60 probes over WebSocket to measure baseline latency.
+3. **Download, 15 seconds:** 8 parallel connections. The node keeps measuring latency every 100 ms and reads the Linux kernel's TCP counters.
+4. **Upload, 15 seconds:** 16 parallel connections, with latency measured at the same time.
+5. During all three phases above, the node also sends a UDP packet over WebRTC every 5 ms to measure packet loss and delay variation.
+6. The node writes the raw data to disk, then sends it to the central server. The worker computes the results from that raw data, so past tests can be recomputed when a formula changes.
 
-Mỗi pha tải dài 15 giây vì Starlink phân bổ lại vệ tinh theo chu kỳ 15 giây, nên pha nào cũng chứa đúng một lần phân bổ lại. Các tham số nằm trong [config/measurement-params.yaml](config/measurement-params.yaml).
+Each load phase lasts 15 seconds because Starlink reassigns satellites on a 15-second cycle, so every phase contains exactly one reassignment. The parameters are in [config/measurement-params.yaml](config/measurement-params.yaml).
 
-Khi thống kê theo tỉnh hoặc quốc gia, mỗi thiết bị được rút về một giá trị trung vị trước, để người đo nhiều lần không lấn át người đo một lần.
+For province and country statistics, each device is first reduced to a single median, so someone who tests many times does not outweigh someone who tests once.
 
-## Kiến trúc
+## Architecture
 
 ```
-Trình duyệt ---- HTTPS ----> web (Next.js)
-     |    \----- HTTPS ----> api (Go) ------> PostgreSQL + PostGIS
-     |                        ^                    ^
-     |                        | dữ liệu thô        |
-     \-- WebSocket, UDP --> node (Go)          worker (Go)
-                                               tính kết quả, tổng hợp
+Browser ---- HTTPS ----> web (Next.js)
+   |   \---- HTTPS ----> api (Go) ------> PostgreSQL + PostGIS
+   |                      ^                    ^
+   |                      | raw data           |
+   \-- WebSocket, UDP --> node (Go)       worker (Go)
+                                          results, aggregates
 ```
 
-Node tự xử lý TLS và chỉ dùng HTTP/1.1. Không đặt reverse proxy hay CDN trước node, vì khi đó số đo sẽ là của đường tới proxy.
+The node terminates TLS itself and speaks HTTP/1.1 only. Do not put a reverse proxy or CDN in front of it: the test would then measure the path to the proxy.
 
-| Thư mục | Nội dung |
+| Path | Contents |
 |---|---|
-| [apps/web](apps/web) | Giao diện Next.js, React, Tailwind; hai ngôn ngữ ở `messages/` |
-| [packages/engine](packages/engine) | Phần đo chạy trong trình duyệt |
-| [packages/api-client](packages/api-client) | Kiểu TypeScript sinh từ OpenAPI |
-| [api/openapi.yaml](api/openapi.yaml) | Định nghĩa API |
-| [server](server) | Mã Go: `api`, `worker`, `node` và công cụ dòng lệnh `stlctl`; migration ở `db/migrations` |
-| [config](config) | Tham số đo, ngưỡng đánh giá kèm nguồn, danh sách IP Starlink |
-| [data](data) | Ranh giới quốc gia, tỉnh; script dựng nền bản đồ và file mẫu |
-| [deploy](deploy) | Docker Compose cho máy phát triển và máy chủ |
-| [tools](tools) | Kiểm tra độ chính xác trên mạng giả lập, script dữ liệu |
+| [apps/web](apps/web) | Next.js, React and Tailwind front end; both languages are in `messages/` |
+| [packages/engine](packages/engine) | The part of the test that runs in the browser |
+| [packages/api-client](packages/api-client) | TypeScript types generated from OpenAPI |
+| [api/openapi.yaml](api/openapi.yaml) | API definition |
+| [server](server) | Go code: `api`, `worker`, `node` and the `stlctl` command-line tool; migrations are in `db/migrations` |
+| [config](config) | Test parameters, rating thresholds with their sources, Starlink IP list |
+| [data](data) | Country and province boundaries; scripts that build the basemap and sample media |
+| [deploy](deploy) | Docker Compose files for development and servers |
+| [tools](tools) | Accuracy checks on an emulated network, data scripts |
 
-## Chạy trên máy của bạn
+## Run it locally
 
-Cần có Docker, Go 1.26, Node.js 24 trở lên và pnpm 12.
+You need Docker, Go 1.26, Node.js 24 or later and pnpm 12.
 
-Cài thư viện, tạo khoá, tạo file mẫu và cơ sở dữ liệu:
+Install dependencies, then create the keys, sample media and database:
 
 ```bash
 git clone https://github.com/AhDuxng/statelite.git
@@ -78,7 +76,7 @@ make media
 make migrate
 ```
 
-Nhập ranh giới, danh sách IP mẫu, đăng ký node rồi khởi động:
+Import the boundaries and a sample IP list, register the node, then start everything:
 
 ```bash
 stlctl() { docker compose -f deploy/dev/docker-compose.yml run --rm -T --entrypoint stlctl api "$@"; }
@@ -89,13 +87,13 @@ stlctl node add --id dev1 --name Dev --host localhost:18443 | grep NODE_API_KEY 
 make dev
 ```
 
-Chờ khoảng 30 giây để node báo sẵn sàng, rồi đo thử từ dòng lệnh:
+Wait about 30 seconds for the node to report ready, then run a test from the command line:
 
 ```bash
 go -C server run ./cmd/stlctl run --api http://localhost:18080 --origin http://localhost:3000 --insecure
 ```
 
-Mở giao diện web:
+Start the web app:
 
 ```bash
 DEV_API_URL=http://localhost:18080 \
@@ -105,56 +103,56 @@ NODE_ORIGINS=https://localhost:18443 \
 pnpm --filter web dev
 ```
 
-Vào <http://localhost:3000>. Trước lần đo đầu tiên bằng trình duyệt, mở <https://localhost:18443/healthz> một lần để chấp nhận chứng chỉ tự ký của node.
+Open <http://localhost:3000>. Before your first test in the browser, open <https://localhost:18443/healthz> once and accept the node's self-signed certificate.
 
-Vài điểm cần biết:
+Good to know:
 
-- Bước nhập quốc gia in cảnh báo về tỉnh 48 và 56. Đó là bình thường, vì ranh giới tỉnh được nhập ngay sau đó.
-- Lần đo trên máy phát triển mang nhãn `test` và không vào bản đồ hay thống kê.
-- Node phát triển không bật thăm dò UDP, nên kết quả không có mất gói.
-- Nền bản đồ là phần tuỳ chọn: chạy `data/basemap/build.sh` (cần công cụ `pmtiles`, dung lượng khoảng 700 MB).
-- Tắt bằng `docker compose -f deploy/dev/docker-compose.yml down`; thêm `-v` nếu muốn xoá cả dữ liệu.
+- The country import prints warnings about provinces 48 and 56. This is expected, because the province boundaries are imported right after it.
+- Tests on a development machine are labelled `test` and never reach the map or the statistics.
+- The development node has UDP probes turned off, so its results do not include packet loss.
+- The basemap is optional: run `data/basemap/build.sh` (needs the `pmtiles` tool and about 700 MB).
+- Stop everything with `docker compose -f deploy/dev/docker-compose.yml down`; add `-v` to delete the data as well.
 
-## Lệnh thường dùng
+## Common commands
 
-| Lệnh | Việc |
+| Command | What it does |
 |---|---|
-| `make test` | Chạy toàn bộ test |
-| `make lint` | `go vet`, `gofmt`, ESLint, kiểm tra kiểu TypeScript |
-| `make gen` | Sinh lại kiểu TypeScript sau khi sửa `api/openapi.yaml` |
-| `make images TAG=...` | Dựng bốn image `api`, `worker`, `node`, `web` cho linux/amd64 |
-| `make netem-test` | So số đo với `iperf3` và `ping` trên mạng giả lập (cần Linux và quyền root) |
+| `make test` | Runs all tests |
+| `make lint` | Runs `go vet`, `gofmt`, ESLint and TypeScript type checks |
+| `make gen` | Regenerates the TypeScript types after a change to `api/openapi.yaml` |
+| `make images TAG=...` | Builds the `api`, `worker`, `node` and `web` images for linux/amd64 |
+| `make netem-test` | Compares the measurements with `iperf3` and `ping` on an emulated network (needs Linux and root) |
 
-## Triển khai
+## Deployment
 
-[deploy/single-host](deploy/single-host) chạy mọi thứ trên một máy chủ Linux đã có Docker, nginx và certbot:
+[deploy/single-host](deploy/single-host) runs everything on one Linux server that already has Docker, nginx and certbot:
 
-1. Dựng image bằng `make images TAG=...` rồi nạp lên máy chủ bằng `docker save` và `docker load`.
-2. Chép lên máy chủ thư mục `deploy/`, file mẫu (`data/media/out` vào `/var/lib/stl-node/media`) và nền bản đồ (`data/basemap/out` vào `BASEMAP_HOST_DIR`).
-3. Tạo `.env` và `node.env` từ hai file `.example` và điền giá trị thật. Để `NODE_TLS_MODE=self` cho tới khi có chứng chỉ.
-4. Khởi động Postgres, chạy migration, nhập ranh giới và đăng ký node bằng `stlctl` như ở phần trên, với file compose trong `deploy/single-host`. Không cần nhập danh sách IP mẫu vì worker tự tải danh sách thật.
-5. Chạy `sudo ./install.sh`, rồi `sudo ./enable-tls.sh` khi tên miền đã trỏ về máy chủ.
+1. Build the images with `make images TAG=...` and load them on the server with `docker save` and `docker load`.
+2. Copy to the server the `deploy/` folder, the sample media (`data/media/out` to `/var/lib/stl-node/media`) and the basemap (`data/basemap/out` to `BASEMAP_HOST_DIR`).
+3. Create `.env` and `node.env` from the two `.example` files and fill in real values. Keep `NODE_TLS_MODE=self` until you have a certificate.
+4. Start Postgres, run the migrations, import the boundaries and register the node with `stlctl` as shown above, using the compose file in `deploy/single-host`. Skip the sample IP list: the worker downloads the real one.
+5. Run `sudo ./install.sh`, then `sudo ./enable-tls.sh` once the domain points to the server.
 
-Tường lửa cần mở 80/tcp, 443/tcp, 8443/tcp và 8443/udp. Muốn tách node ra máy riêng thì dùng [deploy/central](deploy/central) và [deploy/node](deploy/node).
+Open ports 80/tcp, 443/tcp, 8443/tcp and 8443/udp in the firewall. To run the node on a separate machine, use [deploy/central](deploy/central) and [deploy/node](deploy/node).
 
-Không commit `.env`, `node.env` hay khoá ký.
+Never commit `.env`, `node.env` or the signing key.
 
-## Quyền riêng tư
+## Privacy
 
-- Đo không cần tài khoản. Địa chỉ IP đầy đủ không được lưu vào cơ sở dữ liệu.
-- Nếu người đo cho phép vị trí, điểm đo sẽ hiện công khai trên bản đồ.
-- Khi đăng nhập Google, Statelite chỉ nhận email và mã tài khoản.
+- Testing needs no account. Full IP addresses are not stored in the database.
+- If you allow location access, your test point is shown publicly on the map.
+- When you sign in with Google, Statelite receives only your email address and account ID.
 
-Chi tiết ở [trang Quyền riêng tư](https://statelite.duxng.io.vn/vi/privacy).
+See the [Privacy page](https://statelite.duxng.io.vn/en/privacy) for details.
 
-## Nguồn dữ liệu
+## Data sources
 
-- Dải IP và số liệu công bố: Starlink
-- Quỹ đạo vệ tinh: [CelesTrak](https://celestrak.org)
-- Nền bản đồ: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, bản dựng của [Protomaps](https://protomaps.com)
-- Ranh giới quốc gia: [Natural Earth](https://www.naturalearthdata.com), bản quan điểm Việt Nam
-- Ranh giới 34 tỉnh: [vietnamese-provinces-database](https://github.com/ThangLeQuoc/vietnamese-provinces-database) (giấy phép MIT)
+- IP blocks and published figures: Starlink
+- Satellite orbits: [CelesTrak](https://celestrak.org)
+- Basemap: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, built by [Protomaps](https://protomaps.com)
+- Country boundaries: [Natural Earth](https://www.naturalearthdata.com), Vietnam point-of-view edition
+- Boundaries of the 34 provinces: [vietnamese-provinces-database](https://github.com/ThangLeQuoc/vietnamese-provinces-database) (MIT licence)
 
-## Liên hệ
+## Contact
 
-Báo lỗi hoặc góp ý ở [GitHub Issues](https://github.com/AhDuxng/statelite/issues), hoặc liên hệ [Applied AI Lab, Đại học Phenikaa](https://a2i.phenikaa-uni.edu.vn/vi).
+Report bugs or send feedback through [GitHub Issues](https://github.com/AhDuxng/statelite/issues), or contact the [Applied AI Lab, Phenikaa University](https://a2i.phenikaa-uni.edu.vn/en).
