@@ -46,17 +46,19 @@ export function ScanPanel({ title, body, retrying, steps, tips, mapLabel, failed
           </>
         ) : null}
       </p>
-      <dl className="m-0 grid w-full max-w-[380px] gap-2 text-left text-[14px]">
-        {steps.map((step) => (
-          <div key={step.label} className="flex items-center gap-3 rounded-lg border border-line bg-panel px-3.5 py-2.5">
-            <span aria-hidden="true" className={`w-4 text-center font-medium ${stepMarkColor[step.state]}`}>
-              {stepMark[step.state]}
-            </span>
-            <dt className="text-text3">{step.label}</dt>
-            <dd className="num m-0 ml-auto min-w-0 truncate text-ink">{step.value}</dd>
-          </div>
-        ))}
-      </dl>
+      {steps.length > 0 ? (
+        <dl className="m-0 grid w-full max-w-[380px] gap-2 text-left text-[14px]">
+          {steps.map((step) => (
+            <div key={step.label} className="flex items-center gap-3 rounded-lg border border-line bg-panel px-3.5 py-2.5">
+              <span aria-hidden="true" className={`w-4 text-center font-medium ${stepMarkColor[step.state]}`}>
+                {stepMark[step.state]}
+              </span>
+              <dt className="text-text3">{step.label}</dt>
+              <dd className="num m-0 ml-auto min-w-0 truncate text-ink">{step.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
       {tips.length > 0 ? (
         <ul className="m-0 flex max-w-[380px] list-disc flex-col gap-1 pl-5 text-left text-[14px] text-text2">
           {tips.map((tip) => (

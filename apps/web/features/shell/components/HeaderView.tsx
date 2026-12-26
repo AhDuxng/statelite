@@ -1,3 +1,4 @@
+import type { RefObject } from 'react';
 import { Link } from '@/i18n/navigation';
 import { SettingsIcon, LogoMark } from '@/components/ui/icons';
 import { iconButton, pageContainer } from '@/components/ui/buttonStyles';
@@ -9,6 +10,7 @@ export interface NavItem {
 }
 
 interface HeaderViewProps {
+  navRef: RefObject<HTMLElement | null>;
   items: NavItem[];
   homeLabel: string;
   navLabel: string;
@@ -28,24 +30,24 @@ function pillClass(on: boolean): string {
 export function HeaderView(props: HeaderViewProps) {
   return (
     <header className="border-b border-line">
-      <div className={`${pageContainer} flex min-h-[72px] flex-wrap items-center gap-x-10 gap-y-0`}>
+      <div className={`${pageContainer} flex min-h-[72px] flex-wrap items-center gap-x-2 gap-y-0 xl:gap-x-4 2xl:gap-x-10`}>
         <Link href="/" aria-label={props.homeLabel} className="flex items-center gap-2.5 text-ink hover:text-ink">
           <LogoMark />
           <span className="font-display text-[18px] font-bold tracking-[0.12em]">STATELITE</span>
         </Link>
-        <nav aria-label={props.navLabel} className="order-3 -mx-4 flex w-[calc(100%+2rem)] flex-auto gap-x-4 overflow-x-auto text-[15px] md:gap-x-7 md:text-[16px] whitespace-nowrap px-4 [scrollbar-width:none] md:order-none md:mx-0 md:w-auto md:overflow-visible md:px-0">
+        <nav ref={props.navRef} aria-label={props.navLabel} className="order-3 -mx-4 flex w-[calc(100%+2rem)] flex-auto gap-x-4 overflow-x-auto text-[15px] whitespace-nowrap px-4 [mask-image:linear-gradient(to_right,black_calc(100%-1.75rem),transparent)] [scrollbar-width:none] xl:[mask-image:none] xl:order-none xl:mx-0 xl:w-auto xl:gap-x-5 xl:overflow-visible xl:px-0 xl:text-[16px] 2xl:gap-x-7">
           {props.items.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               aria-current={item.active ? 'page' : undefined}
-              className={`py-3 md:py-6 ${item.active ? 'font-medium text-ink shadow-[inset_0_-2px_0_#39ACB6]' : 'text-muted shadow-[inset_0_0_0_#39ACB6] hover:text-ink hover:shadow-[inset_0_-2px_0_#CFEDEF]'}`}
+              className={`py-3 xl:py-6 ${item.active ? 'font-medium text-ink shadow-[inset_0_-2px_0_#39ACB6]' : 'text-muted shadow-[inset_0_0_0_#39ACB6] hover:text-ink hover:shadow-[inset_0_-2px_0_#CFEDEF]'}`}
             >
               {item.label}
             </Link>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-2 md:ml-0">
+        <div className="ml-auto flex items-center gap-1 sm:gap-2 xl:ml-0">
           <button
             type="button"
             onClick={props.onOpenSettings}

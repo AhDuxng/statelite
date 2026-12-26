@@ -20,6 +20,7 @@ import { DeleteButton, HidePointToggle } from '@/features/result/OwnerActions';
 import { PendingRefresher } from '@/features/result/PendingRefresher';
 import { ResultExport } from '@/features/result/ResultExport';
 import { ResultMetricsPanel } from '@/features/result/ResultMetricsPanel';
+import { ResultPrimary } from '@/features/result/ResultPrimary';
 import { ResultTimeline } from '@/features/result/ResultTimeline';
 import { ShareFeature } from '@/features/result/ShareFeature';
 import { Link } from '@/i18n/navigation';
@@ -63,14 +64,9 @@ async function ResultBody({ result, locale }: { result: SessionResult; locale: s
   const join = (parts: (string | null | undefined)[]) => [...new Set(parts.filter(Boolean))].join(' - ') || common('dash');
   const m = result.metrics;
 
-  const subtitle = t('subtitle', {
-    date: formatDateTime(result.createdAt, locale),
-    network: result.netLabel === 'starlink_roaming' ? t('netStarlinkRoaming') : result.netLabel === 'test' ? t('netTestLabel') : t('netStarlinkVn'),
-    server: result.nodeName,
-    shareId: result.shareId,
-    engine: result.engineVersion,
-    calc: result.calcVersion,
-  });
+  const date = formatDateTime(result.createdAt, locale);
+  const network = result.netLabel === 'starlink_roaming' ? t('netStarlinkRoaming') : result.netLabel === 'test' ? t('netTestLabel') : t('netStarlinkVn');
+  const version = t('versionValue', { engine: result.engineVersion, calc: result.calcVersion });
 
   const qoe = [];
   if (typeof m.browseMsMedian === 'number') {
@@ -107,20 +103,27 @@ async function ResultBody({ result, locale }: { result: SessionResult; locale: s
     { key: t('infoDevice'), value: join([result.browser, result.os]) },
     { key: t('infoConnection'), value: connectionLabel(result.connectionType, t) ?? common('unknown') },
     { key: t('infoServer'), value: join([result.nodeName, result.nodeCity]) },
+    { key: t('infoCode'), value: result.shareId },
+    { key: t('infoVersion'), value: version },
   ];
 
   return (
     <main className={`${pageContainer} flex animate-fade-up flex-col gap-10 py-10 md:py-14`}>
       <ResultHeader
         title={t('h1')}
-        subtitle={subtitle}
+        subtitle={t('subtitle', { date, network, server: result.nodeName })}
         actions={
           <>
-            <ResultExport result={result} subtitle={subtitle} info={info} notices={notices} />
-            {owner ? <CompareFeature sessionId={owner} provinceName={province} variant="button" /> : null}
+            <AgainLink />
+            <ResultExport
+              result={result}
+              subtitle={t('exportSubtitle', { date, network, server: result.nodeName, shareId: result.shareId, version })}
+              info={info}
+              notices={notices}
+            />
             <ShareFeature shareId={result.shareId} />
             {typeof result.threadId === 'number' ? (
-              <Link href={`/discussions/${result.threadId}`} className={`${quietButton} order-last basis-full sm:order-none sm:basis-auto`}>
+              <Link href={`/discussions/${result.threadId}`} className={`${quietButton} col-span-2 sm:col-span-1`}>
                 <CommentIcon />
                 {discussT('resultLink')}
               </Link>
@@ -137,30 +140,25 @@ async function ResultBody({ result, locale }: { result: SessionResult; locale: s
                 />
               </Suspense>
             ) : null}
-            <AgainLink />
           </>
         }
       />
-      <ResultMetricsPanel metrics={m} pop={result.pop ?? null} server={join([result.nodeName, result.nodeCity])} />
-      <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-12">
-        <div className="flex min-w-0 flex-col gap-10">
-          <ResultTimeline series={result.series ?? null} />
-          <NoticeList title={t('flagsH')} items={notices} />
-          <InfoList title={t('infoH')} rows={info} />
-          <QoeBlock items={qoe} />
-        </div>
-        <aside className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-6">
-          {owner ? <InsightsAside sessionId={owner} /> : null}
-          {owner ? <CompareFeature sessionId={owner} provinceName={province} variant="summary" /> : null}
-          {owner && result.allowHidePoint ? <HidePointToggle sessionId={owner} initialHidden={result.hidePoint === true} /> : null}
-          {owner ? (
-            <div>
-              <DeleteButton sessionId={owner} />
-            </div>
-          ) : null}
-          <img src="/illustrations/devices.svg" alt={t('devicesAlt')} loading="lazy" width={320} height={220} className="hidden h-auto w-full rounded-2xl lg:block" />
-        </aside>
+      <ResultPrimary metrics={m} />
+      <NoticeList title={t('flagsH')} items={notices} />
+      {owner ? <InsightsAside sessionId={owner} /> : null}
+      <QoeBlock items={qoe} />
+      <div className={owner ? 'grid items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-12' : ''}>
+        <ResultTimeline series={result.series ?? null} />
+        {owner ? <CompareFeature sessionId={owner} provinceName={province} /> : null}
       </div>
+      <ResultMetricsPanel metrics={m} pop={result.pop ?? null} server={join([result.nodeName, result.nodeCity])} />
+      <InfoList title={t('infoH')} rows={info} />
+      {owner ? (
+        <div className="flex flex-wrap items-center gap-4">
+          {result.allowHidePoint ? <HidePointToggle sessionId={owner} initialHidden={result.hidePoint === true} /> : null}
+          <DeleteButton sessionId={owner} />
+        </div>
+      ) : null}
     </main>
   );
 }

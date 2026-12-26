@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from '@/i18n/navigation';
 import { pageContainer } from '@/components/ui/buttonStyles';
+import { ChevronIcon } from '@/components/ui/icons';
 
 interface KeyMetric {
   label: string;
@@ -42,17 +43,18 @@ interface ReportViewProps {
   keyMetrics: KeyMetric[];
   sortTabs: { key: RankColumn; label: string; href: string; current: boolean }[];
   sortKey: RankColumn;
-  sortedBy: string;
   rows: RankRow[];
   trend: ReactNode;
-  illustration: ReactNode;
   actions: ReactNode;
 }
 
 const columns: RankColumn[] = ['dl', 'ul', 'rtt'];
+const shownPeriods = 6;
 
 export function ReportView(props: ReportViewProps) {
   const { labels } = props;
+  const hasArchive = props.periods.length > shownPeriods;
+  const hasAside = props.trend !== null || hasArchive;
   const tabHref = (column: RankColumn) => props.sortTabs.find((tab) => tab.key === column)?.href ?? '';
   const columnLabel = (column: RankColumn) => (column === 'dl' ? labels.colDl : column === 'ul' ? labels.colUl : labels.colRtt);
   return (
@@ -61,20 +63,24 @@ export function ReportView(props: ReportViewProps) {
         <div className="flex flex-col gap-2">
           <h1 className="title-display m-0 text-[32px] md:text-[40px]">{labels.h1}</h1>
           <p className="m-0 text-[15px] text-text3">{props.periodLine}</p>
-          <div className="mt-2">{props.actions}</div>
         </div>
-        <nav aria-label={labels.periodAria} className="flex flex-wrap gap-2">
-          {props.periods.slice(0, 6).map((item) => (
-            <Link
-              key={item.period}
-              href={item.href}
-              aria-current={item.current ? 'page' : undefined}
-              className={`num flex h-10 items-center rounded-lg px-3.5 text-[14px] ${item.current ? 'bg-primary font-medium text-ink hover:text-ink' : 'border border-line-strong text-text2 hover:border-primary hover:bg-select hover:text-deep'}`}
-            >
-              {item.period}
-            </Link>
-          ))}
-        </nav>
+        <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
+          {props.periods.length > 1 ? (
+            <nav aria-label={labels.periodAria} className="flex flex-wrap gap-2">
+              {props.periods.slice(0, shownPeriods).map((item) => (
+                <Link
+                  key={item.period}
+                  href={item.href}
+                  aria-current={item.current ? 'page' : undefined}
+                  className={`num flex h-10 items-center rounded-lg px-3.5 text-[14px] ${item.current ? 'bg-primary font-medium text-ink hover:text-ink' : 'border border-line-strong text-text2 hover:border-primary hover:bg-select hover:text-deep'}`}
+                >
+                  {item.period}
+                </Link>
+              ))}
+            </nav>
+          ) : null}
+          {props.actions}
+        </div>
       </div>
       <section aria-label={labels.keyAria} className="grid grid-cols-2 border-y border-line md:grid-cols-4">
         {props.keyMetrics.map((metric, index) => (
@@ -88,13 +94,10 @@ export function ReportView(props: ReportViewProps) {
           </div>
         ))}
       </section>
-      <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-12">
+      <div className={hasAside ? 'grid items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-12' : ''}>
         <section className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-col gap-0.5">
-              <h2 className="m-0 text-[22px] font-medium text-deep">{labels.rankH}</h2>
-              <span className="text-[14px] text-text3">{props.sortedBy}</span>
-            </div>
+            <h2 className="m-0 text-[22px] font-medium text-deep">{labels.rankH}</h2>
             <nav aria-label={labels.metricAria} className="flex overflow-hidden rounded-lg border border-primary">
               {props.sortTabs.map((tab) => (
                 <Link
@@ -112,68 +115,75 @@ export function ReportView(props: ReportViewProps) {
           {props.rows.length === 0 ? (
             <p className="m-0 text-muted">{labels.noProvinces}</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] border-collapse text-[15px]">
-                <thead>
-                  <tr className="text-left text-[13px] text-text3">
-                    <th className="border-b border-line py-2.5 pl-3 pr-3 font-normal">#</th>
-                    <th className="border-b border-line py-2.5 font-normal">{labels.colProv}</th>
-                    <th className="border-b border-line py-2.5 pr-4 text-right font-normal">{labels.colDev}</th>
+            <table className="w-full border-collapse text-[14px] sm:text-[15px]">
+              <thead>
+                <tr className="text-left text-[13px] text-text3">
+                  <th className="hidden border-b border-line py-2.5 pl-3 pr-3 align-bottom font-normal sm:table-cell">#</th>
+                  <th className="border-b border-line py-2.5 align-bottom font-normal">{labels.colProv}</th>
+                  <th className="border-b border-line py-2.5 pr-2 text-right align-bottom font-normal sm:pr-4">{labels.colDev}</th>
+                  {columns.map((column) => (
+                    <th
+                      key={column}
+                      aria-sort={column === props.sortKey ? (column === 'rtt' ? 'ascending' : 'descending') : undefined}
+                      className={`border-b px-2 py-2.5 text-right align-bottom font-normal sm:pl-4 sm:pr-3 ${column === props.sortKey ? 'border-primary bg-select font-medium text-deep' : 'border-line'}`}
+                    >
+                      <Link href={tabHref(column)} scroll={false} className="inline-flex items-center gap-1 text-inherit hover:text-deep">
+                        {columnLabel(column)}
+                        {column === props.sortKey ? (
+                          <span className={column === 'rtt' ? 'rotate-180' : ''}>
+                            <ChevronIcon size={14} />
+                          </span>
+                        ) : null}
+                      </Link>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {props.rows.map((row, index) => (
+                  <tr key={row.code} className="transition-colors duration-150 hover:bg-panel">
+                    <td className="num hidden border-b border-line-soft py-3 pl-3 pr-3 text-text3 sm:table-cell">{index + 1}</td>
+                    <td className="border-b border-line-soft py-3 text-ink">{row.name}</td>
+                    <td className="num border-b border-line-soft py-3 pr-2 text-right text-text2 sm:pr-4">{row.devices}</td>
                     {columns.map((column) => (
-                      <th
+                      <td
                         key={column}
-                        aria-sort={column === props.sortKey ? (column === 'rtt' ? 'ascending' : 'descending') : undefined}
-                        className={`border-b py-2.5 pl-4 pr-3 text-right font-normal ${column === props.sortKey ? 'border-primary bg-select font-medium text-deep' : 'border-line'}`}
+                        className={`num border-b border-line-soft px-2 py-3 text-right sm:pl-4 sm:pr-3 ${column === props.sortKey ? 'bg-select/60 font-medium text-deep' : 'text-text2'}`}
                       >
-                        <Link href={tabHref(column)} scroll={false} className="text-inherit hover:text-deep">
-                          {columnLabel(column)}
-                          {column === props.sortKey ? <span aria-hidden="true">{column === 'rtt' ? ' ↑' : ' ↓'}</span> : null}
-                        </Link>
-                      </th>
+                        {row[column]}
+                      </td>
                     ))}
                   </tr>
-                </thead>
-                <tbody>
-                  {props.rows.map((row, index) => (
-                    <tr key={row.code} className="transition-colors duration-150 hover:bg-panel">
-                      <td className="num border-b border-line-soft py-3 pl-3 pr-3 text-text3">{index + 1}</td>
-                      <td className="border-b border-line-soft py-3 text-ink">{row.name}</td>
-                      <td className="num border-b border-line-soft py-3 pr-4 text-right text-text2">{row.devices}</td>
-                      {columns.map((column) => (
-                        <td
-                          key={column}
-                          className={`num border-b border-line-soft py-3 pl-4 pr-3 text-right ${column === props.sortKey ? 'bg-select/60 font-medium text-deep' : 'text-text2'}`}
-                        >
-                          {row[column]}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
           )}
           <p className="m-0 text-[13px] text-muted">{labels.rankNote}</p>
         </section>
-        <aside className="flex min-w-0 flex-col gap-8">
-          <section className="flex flex-col gap-3">
-            <h2 className="m-0 text-[22px] font-medium text-deep">{labels.trendH}</h2>
-            {props.trend}
-          </section>
-          <section className="flex flex-col gap-3">
-            <h2 className="m-0 text-[22px] font-medium text-deep">{labels.archiveH}</h2>
-            <ul className="m-0 flex list-none flex-col p-0">
-              {props.periods.map((item) => (
-                <li key={item.period}>
-                  <Link href={item.href} className="num flex items-center justify-between border-b border-line-soft py-2.5 pl-1 text-[15px] hover:bg-panel hover:pl-2">
-                    {item.period}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-          {props.illustration}
-        </aside>
+        {hasAside ? (
+          <aside className="flex min-w-0 flex-col gap-8">
+            {props.trend ? (
+              <section className="flex flex-col gap-3">
+                <h2 className="m-0 text-[22px] font-medium text-deep">{labels.trendH}</h2>
+                {props.trend}
+              </section>
+            ) : null}
+            {hasArchive ? (
+              <section className="flex flex-col gap-3">
+                <h2 className="m-0 text-[22px] font-medium text-deep">{labels.archiveH}</h2>
+                <ul className="m-0 flex list-none flex-col p-0">
+                  {props.periods.map((item) => (
+                    <li key={item.period}>
+                      <Link href={item.href} className="num flex items-center justify-between border-b border-line-soft py-2.5 pl-1 text-[15px] hover:bg-panel hover:pl-2">
+                        {item.period}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </aside>
+        ) : null}
       </div>
     </main>
   );

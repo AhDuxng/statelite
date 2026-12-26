@@ -1,4 +1,5 @@
 import { pageContainer } from '@/components/ui/buttonStyles';
+import { ChevronIcon } from '@/components/ui/icons';
 
 interface FaqProps {
   title: string;
@@ -13,11 +14,8 @@ export function Faq({ title, items }: FaqProps) {
         {items.map((item) => (
           <details key={item.question} className="group border-b border-line">
             <summary className="flex cursor-pointer items-center gap-3 py-4 text-[17px] font-medium text-primary-text hover:text-deep">
-              <span
-                aria-hidden="true"
-                className="inline-block text-[11px] transition-transform duration-200 ease-[var(--ease-out)] group-open:rotate-90"
-              >
-                ▶
+              <span className="shrink-0 -rotate-90 transition-transform duration-200 ease-[var(--ease-out)] group-open:rotate-0">
+                <ChevronIcon />
               </span>
               {item.question}
             </summary>

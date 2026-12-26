@@ -1,6 +1,6 @@
 import type { ReactNode, RefObject } from 'react';
 import { Link } from '@/i18n/navigation';
-import { FullscreenIcon } from '@/components/ui/icons';
+import { ChevronIcon, FullscreenIcon } from '@/components/ui/icons';
 import { primaryButton } from '@/components/ui/buttonStyles';
 
 export interface MapViewLabels {
@@ -14,6 +14,7 @@ export interface MapViewLabels {
   layerAria: string;
   points: string;
   provinces: string;
+  filters: string;
 }
 
 interface MapViewProps {
@@ -23,6 +24,9 @@ interface MapViewProps {
   mapRef: RefObject<HTMLDivElement | null>;
   countrySelector: ReactNode;
   controls: ReactNode;
+  filtersOpen: boolean;
+  filtersText: string;
+  onToggleFilters: () => void;
   summary: ReactNode;
   search: ReactNode;
   updatedText: string;
@@ -41,16 +45,35 @@ export function MapView(props: MapViewProps) {
   const { labels } = props;
   return (
     <div className="flex flex-col lg:h-[calc(100dvh-72px)] lg:min-h-[600px] lg:flex-row">
-      <aside className="flex flex-col gap-6 border-b border-line px-4 py-6 md:px-8 lg:w-[360px] lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r">
-        <h1 className="title-display m-0 text-[30px]">{props.title}</h1>
-        {props.countrySelector}
-        {props.controls}
-        {props.summary}
-        <Link href="/" className={`${primaryButton} mt-auto`}>
-          {labels.cta}
-        </Link>
+      <aside className="contents lg:flex lg:w-[360px] lg:shrink-0 lg:flex-col lg:gap-6 lg:overflow-y-auto lg:border-r lg:border-line lg:px-8 lg:py-6">
+        <div className="flex flex-col gap-4 px-4 pb-4 pt-6 md:px-8 lg:gap-6 lg:p-0">
+          <h1 className="title-display m-0 text-[30px]">{props.title}</h1>
+          {props.countrySelector}
+          <button
+            type="button"
+            onClick={props.onToggleFilters}
+            aria-expanded={props.filtersOpen}
+            aria-controls="map-filters"
+            className="flex h-11 items-center gap-3 rounded-lg border border-line-strong bg-white px-3 text-left text-[15px] hover:border-primary hover:bg-panel lg:hidden"
+          >
+            <span className="text-text3">{labels.filters}</span>
+            <span className="min-w-0 flex-1 truncate text-ink">{props.filtersText}</span>
+            <span className={`transition-transform duration-200 ${props.filtersOpen ? 'rotate-180' : ''}`}>
+              <ChevronIcon />
+            </span>
+          </button>
+          <div id="map-filters" className={`flex-col gap-4 lg:flex lg:gap-6 ${props.filtersOpen ? 'flex' : 'hidden'}`}>
+            {props.controls}
+          </div>
+        </div>
+        <div className="order-2 flex flex-col gap-4 px-4 pt-6 md:px-8 lg:order-none lg:flex-1 lg:gap-6 lg:p-0">
+          {props.summary}
+          <Link href="/" className={`${primaryButton} lg:mt-auto`}>
+            {labels.cta}
+          </Link>
+        </div>
       </aside>
-      <section ref={props.frameRef} aria-label={labels.mapAria} className="relative h-[70dvh] min-h-[420px] flex-none bg-sea lg:h-auto lg:flex-1">
+      <section ref={props.frameRef} aria-label={labels.mapAria} className="relative order-1 h-[70dvh] min-h-[420px] flex-none bg-sea lg:order-none lg:h-auto lg:flex-1">
         <div className="absolute inset-0">
           <div ref={props.mapRef} className="h-full w-full" />
         </div>

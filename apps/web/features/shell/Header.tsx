@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { usePathname, useRouter } from '@/i18n/navigation';
 import { SettingsPanel } from '@/features/settings/SettingsPanel';
 import { HeaderView } from './components/HeaderView';
+import { useActiveInView } from './hooks/useActiveInView';
 import { useLastResult } from './hooks/useLastResult';
 
 const navRoutes = [
@@ -28,10 +29,12 @@ export function Header() {
   const router = useRouter();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const lastResult = useLastResult();
+  const navRef = useActiveInView(pathname);
   const hrefFor = (href: string) => (href === '/' && lastResult ? `/result/${lastResult.shareId}` : href);
   return (
     <>
       <HeaderView
+        navRef={navRef}
         items={navRoutes.map((route) => ({ href: hrefFor(route.href), label: t(route.key), active: isActive(pathname, route.href) }))}
         homeLabel={t('home')}
         navLabel={t('main')}

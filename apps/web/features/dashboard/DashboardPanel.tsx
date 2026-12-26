@@ -6,6 +6,7 @@ import { Link } from '@/i18n/navigation';
 import { LatencyPath } from '@/components/charts/LatencyPath';
 import { Segmented } from '@/components/ui/Segmented';
 import { pageContainer } from '@/components/ui/buttonStyles';
+import { useConnectionInfo } from '@/features/connection/hooks/useConnectionInfo';
 import { useSpeedUnit } from '@/features/settings/hooks/useSpeedUnit';
 import { convertSpeed, formatDate, formatDateTime, formatDayMonth, formatMs, formatNumber, formatSpeed, formatTime } from '@/lib/format';
 import { latencyShares } from '@/lib/latencyPath';
@@ -31,7 +32,7 @@ import {
 } from './lib/dashboardStats';
 
 const chartHeight = 260;
-const recentLimit = 10;
+const recentLimit = 6;
 const accessColor = '#39ACB6';
 const groundColor = '#1F7F88';
 
@@ -61,7 +62,9 @@ export function DashboardPanel({ initialWindow, initialMetric }: { initialWindow
 
   const readyNodes = data.nodes.filter((node) => node.status === 'ready');
   const monitored = readyNodes.find((node) => node.id === monitorId) ?? readyNodes[0] ?? null;
-  const ping = useLivePing(monitored?.pingUrl ?? null, locale);
+  const canMeasure = useConnectionInfo().data?.canMeasure;
+  const monitorAvailable = monitored !== null && canMeasure !== false;
+  const ping = useLivePing(canMeasure ? (monitored?.pingUrl ?? null) : null, locale);
 
   const nodeName = (id: string) => data.nodes.find((node) => node.id === id)?.name ?? id;
   const provinceName = (code: string | null) => {
@@ -140,7 +143,7 @@ export function DashboardPanel({ initialWindow, initialMetric }: { initialWindow
           { label: `${pathT('access')} - ${chartUnit}`, color: accessColor },
           { label: `${pathT('ground')} - ${chartUnit}`, color: groundColor },
         ]
-      : [{ label: `${metricLabel[metric]} - ${chartUnit}`, color: metric === 'rtt' ? groundColor : accessColor }];
+      : [];
   const chartEmpty = data.loading ? t('loading') : chartSessions.length === 0 ? (metric === 'path' ? t('trendPathEmpty') : t('trendEmpty')) : null;
 
   const shares = summary.acc != null && summary.pop != null ? latencyShares(summary.acc, summary.pop) : null;
@@ -174,7 +177,16 @@ export function DashboardPanel({ initialWindow, initialMetric }: { initialWindow
           {t('error')}
         </p>
       ) : null}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <div className="flex flex-col gap-6">
+        <KpiGrid
+          ariaLabel={t('kpiAria')}
+          items={[
+            { label: t('kpiSessions'), value: formatNumber(summary.sessions, locale, 0), unit: t('kpiSessionsUnit') },
+            { label: t('kpiDl'), value: formatSpeed(summary.dl, unit, locale), unit: t('kpiMedian', { unit: unitLabel }) },
+            { label: t('kpiUl'), value: formatSpeed(summary.ul, unit, locale), unit: t('kpiMedian', { unit: unitLabel }) },
+            { label: t('kpiRtt'), value: formatMs(summary.rtt, locale), unit: t('kpiMedian', { unit: common('ms') }) },
+          ]}
+        />
         <LiveMonitor
           labels={{
             title: t('monitorH'),
@@ -186,13 +198,14 @@ export function DashboardPanel({ initialWindow, initialMetric }: { initialWindow
             loss: t('monitorLoss'),
             count: t('monitorCount'),
             chart: t('monitorAria'),
+            noteLabel: t('howMeasured'),
             note: t('monitorNote'),
             status: ping.state === 'paused' ? t('monitorPaused') : ping.state === 'timedOut' ? t('monitorTimedOut') : null,
           }}
           refs={ping.refs}
-          running={ping.state === 'running' && monitored !== null}
-          available={monitored !== null}
-          emptyText={t('monitorNoServer')}
+          running={ping.state === 'running' && monitored !== null && canMeasure === true}
+          available={monitorAvailable}
+          emptyText={canMeasure === false ? t('monitorNotStarlink') : t('monitorNoServer')}
           sparkWidth={pingSparkWidth}
           sparkHeight={pingSparkHeight}
           serverPicker={
@@ -208,41 +221,9 @@ export function DashboardPanel({ initialWindow, initialMetric }: { initialWindow
           }
           onToggle={ping.toggle}
         />
-        <KpiGrid
-          ariaLabel={t('kpiAria')}
-          items={[
-            { label: t('kpiSessions'), value: formatNumber(summary.sessions, locale, 0), unit: t('kpiSessionsUnit') },
-            { label: t('kpiDl'), value: formatSpeed(summary.dl, unit, locale), unit: t('kpiMedian', { unit: unitLabel }) },
-            { label: t('kpiUl'), value: formatSpeed(summary.ul, unit, locale), unit: t('kpiMedian', { unit: unitLabel }) },
-            { label: t('kpiRtt'), value: formatMs(summary.rtt, locale), unit: t('kpiMedian', { unit: common('ms') }) },
-          ]}
-        />
       </div>
-      {summary.acc != null && summary.pop != null && shares ? (
-        <LatencyPath
-          title={pathT('h')}
-          lead={t('pathLead', { count: summary.pathSessions })}
-          stops={[
-            { label: pathT('device'), sub: pathT('deviceSub') },
-            { label: pathT('pop'), sub: pathT('popSub') },
-            { label: pathT('server'), sub: pathServer },
-          ]}
-          segments={[
-            { label: pathT('access'), sub: pathT('accessSub'), value: formatMs(summary.acc, locale), share: shares[0] },
-            { label: pathT('ground'), sub: pathT('groundSub'), value: formatMs(summary.pop, locale), share: shares[1] },
-          ]}
-          total={{ label: pathT('total'), value: formatMs(summary.acc + summary.pop, locale) }}
-          unit={common('ms')}
-          note={pathT('note')}
-        />
-      ) : (
-        <section className="flex flex-col gap-2 rounded-2xl border border-line bg-panel p-5 md:p-7">
-          <h2 className="m-0 text-[20px] font-medium text-deep">{pathT('h')}</h2>
-          <p className="m-0 text-[14px] text-muted">{data.loading ? t('loading') : t('pathEmpty')}</p>
-        </section>
-      )}
       <TrendPanel
-        title={t('trendH')}
+        title={t('trendH', { unit: chartUnit })}
         metricPicker={
           <Segmented
             label={t('metricAria')}
@@ -263,6 +244,30 @@ export function DashboardPanel({ initialWindow, initialMetric }: { initialWindow
         readoutRef={readoutRef}
         readoutHint={readoutHint}
       />
+      {summary.acc != null && summary.pop != null && shares ? (
+        <LatencyPath
+          title={pathT('h')}
+          lead={t('pathLead', { count: summary.pathSessions })}
+          stops={[
+            { label: pathT('device'), sub: pathT('deviceSub') },
+            { label: pathT('pop'), sub: pathT('popSub') },
+            { label: pathT('server'), sub: pathServer },
+          ]}
+          segments={[
+            { label: pathT('access'), sub: pathT('accessSub'), value: formatMs(summary.acc, locale), share: shares[0] },
+            { label: pathT('ground'), sub: pathT('groundSub'), value: formatMs(summary.pop, locale), share: shares[1] },
+          ]}
+          total={{ label: pathT('total'), value: formatMs(summary.acc + summary.pop, locale) }}
+          unit={common('ms')}
+          noteLabel={pathT('noteLabel')}
+          note={pathT('note')}
+        />
+      ) : (
+        <section className="flex flex-col gap-2 rounded-2xl border border-line bg-panel p-5 md:p-7">
+          <h2 className="m-0 text-[20px] font-medium text-deep">{pathT('h')}</h2>
+          <p className="m-0 text-[14px] text-muted">{data.loading ? t('loading') : t('pathEmpty')}</p>
+        </section>
+      )}
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-12">
         <RecentTable
           title={t('recentH')}
@@ -273,7 +278,6 @@ export function DashboardPanel({ initialWindow, initialMetric }: { initialWindow
             dl: `${t('colDl')} (${unitLabel})`,
             ul: `${t('colUl')} (${unitLabel})`,
             rtt: t('colRtt'),
-            view: t('view'),
           }}
           rows={latestSessions(sessions, recentLimit).map((session) => ({
             shareId: session.shareId,
@@ -286,26 +290,30 @@ export function DashboardPanel({ initialWindow, initialMetric }: { initialWindow
           }))}
           emptyText={data.loading ? t('loading') : t('recentEmpty')}
         />
-        <ServerList
-          title={t('serversH')}
-          monitoringLabel={t('monitoring')}
-          items={data.nodes.map((node) => ({
-            id: node.id,
-            name: node.name,
-            place: [node.city, node.region].filter(Boolean).join(' - '),
-            status: node.status,
-            statusLabel: statusLabel[node.status],
-            sessions: t('serverSessions', { count: perNode[node.id] ?? 0 }),
-            monitored: node.id === monitored?.id,
-          }))}
-        />
+        <div className="flex min-w-0 flex-col gap-10">
+          <ServerList
+            title={t('serversH')}
+            monitoringLabel={t('monitoring')}
+            items={data.nodes.map((node) => ({
+              id: node.id,
+              name: node.name,
+              place: [node.city, node.region].filter(Boolean).join(' - '),
+              status: node.status,
+              statusLabel: statusLabel[node.status],
+              sessions: t('serverSessions', { count: perNode[node.id] ?? 0 }),
+              monitored: canMeasure === true && node.id === monitored?.id,
+            }))}
+          />
+        </div>
       </div>
-      <p className="m-0 max-w-[760px] text-[13px] text-muted">
-        {t('note')}{' '}
-        <Link href="/reports" className="font-medium">
-          {t('reportsLink')}
-        </Link>
-      </p>
+      <div className="flex flex-col gap-2 text-[13px] text-muted">
+        <p className="m-0 max-w-[760px]">{t('note')}</p>
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          <Link href="/reports" className="font-medium">
+            {t('reportsLink')}
+          </Link>
+        </div>
+      </div>
     </main>
   );
 }

@@ -48,6 +48,7 @@ export function MapPanel({ title, initialCountry, initialProvinceCode, initialFo
   const [countryQuery, setCountryQuery] = useState('');
   const [query, setQuery] = useState('');
   const [searchEnabled, setSearchEnabled] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const frameRef = useRef<HTMLElement>(null);
   const data = useMapData(searchEnabled);
 
@@ -56,6 +57,8 @@ export function MapPanel({ title, initialCountry, initialProvinceCode, initialFo
   const metricUnit = metric === 'rtt' ? common('ms') : speedUnit;
   const formatMetric = (value: number | null | undefined) => (metric === 'rtt' ? formatMs(value, locale) : formatSpeed(value, unit, locale));
   const windowDays = Number(windowKey);
+  const metricName = metric === 'dl' ? t('metricDl') : metric === 'ul' ? t('metricUl') : t('metricRtt');
+  const windowName = (key: WindowKey) => (key === '730' ? t('months24') : t('days', { count: Number(key) }));
 
   const points = useMemo(
     () => (data.points ? filterPoints(data.points, country, windowDays, loadTime) : null),
@@ -156,6 +159,7 @@ export function MapPanel({ title, initialCountry, initialProvinceCode, initialFo
           layerAria: t('layerAria'),
           points: t('points'),
           provinces: t('provinces'),
+          filters: t('filters'),
         }}
         title={title ?? t('h1')}
         frameRef={frameRef}
@@ -172,6 +176,9 @@ export function MapPanel({ title, initialCountry, initialProvinceCode, initialFo
             onPick={(code) => pickCountry(code === worldOption.code ? null : code)}
           />
         }
+        filtersOpen={filtersOpen}
+        filtersText={`${density ? t('viewDensity') : metricName} - ${windowName(windowKey)}`}
+        onToggleFilters={() => setFiltersOpen((previous) => !previous)}
         controls={
           <>
             <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
@@ -213,7 +220,7 @@ export function MapPanel({ title, initialCountry, initialProvinceCode, initialFo
                 onChange={setWindowKey}
                 stretch
                 size="sm"
-                options={windowKeys.map((key) => ({ value: key, label: key === '730' ? t('months24') : t('days', { count: Number(key) }) }))}
+                options={windowKeys.map((key) => ({ value: key, label: windowName(key) }))}
               />
             </fieldset>
           </>
@@ -233,7 +240,7 @@ export function MapPanel({ title, initialCountry, initialProvinceCode, initialFo
             <AreaSummary
               title={summaryTitle}
               countText={common('devices', { count: summaryDevices })}
-              medianLabel={`${t('median')} - ${metric === 'dl' ? t('metricDl') : metric === 'ul' ? t('metricUl') : t('metricRtt')}`}
+              medianLabel={`${t('median')} - ${metricName}`}
               medianValue={formatMetric(quantiles?.p50)}
               unit={metricUnit}
               emptyText={quantiles ? null : common('notEnoughData')}
@@ -281,7 +288,7 @@ export function MapPanel({ title, initialCountry, initialProvinceCode, initialFo
             <MapLegend title={t('heatTitle')} colors={scaleColors} low={t('heatLow')} high={t('heatHigh')} gradient note={t('heatNote')} />
           ) : (
             <MapLegend
-              title={`${metric === 'dl' ? t('metricDl') : metric === 'ul' ? t('metricUl') : t('metricRtt')} - ${metricUnit}`}
+              title={`${metricName} - ${metricUnit}`}
               colors={scaleColors}
               low={formatMetric(breaks[0])}
               high={formatMetric(breaks[breaks.length - 1])}

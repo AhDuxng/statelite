@@ -18,17 +18,19 @@ export function LineChart({ chartRef, ariaLabel, height, legend, emptyText }: Li
       ) : (
         <div ref={chartRef} role="img" aria-label={ariaLabel} className="w-full" style={{ minHeight: height }} />
       )}
-      <div className="flex flex-wrap gap-5 text-[13px] text-muted">
-        {legend.map((item) => (
-          <span key={item.label} className="flex items-center gap-2">
-            <span
-              className="w-[18px]"
-              style={item.dashed ? { borderTop: `1.5px dashed ${item.color}` } : { height: 3, borderRadius: 2, background: item.color }}
-            />
-            {item.label}
-          </span>
-        ))}
-      </div>
+      {legend.length > 0 ? (
+        <div className="flex flex-wrap gap-5 text-[13px] text-muted">
+          {legend.map((item) => (
+            <span key={item.label} className="flex items-center gap-2">
+              <span
+                className="w-[18px]"
+                style={item.dashed ? { borderTop: `1.5px dashed ${item.color}` } : { height: 3, borderRadius: 2, background: item.color }}
+              />
+              {item.label}
+            </span>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

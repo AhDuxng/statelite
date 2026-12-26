@@ -68,7 +68,7 @@ export function StartDiscussion({ sessionId, shareId, defaultTitle }: StartDiscu
 
   return (
     <>
-      <button type="button" onClick={begin} className={`${outlineButton} order-last basis-full sm:order-none sm:basis-auto`}>
+      <button type="button" onClick={begin} className={`${outlineButton} col-span-2 sm:col-span-1`}>
         <CommentIcon />
         {t('startButton')}
       </button>

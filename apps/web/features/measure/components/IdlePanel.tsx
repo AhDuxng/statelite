@@ -6,11 +6,10 @@ interface IdlePanelProps {
   startAria: string;
   hint: string;
   disabled: boolean;
-  metrics: { label: string; value: string }[];
   onStart: () => void;
 }
 
-export function IdlePanel({ gaugeLabel, startLabel, startAria, hint, disabled, metrics, onStart }: IdlePanelProps) {
+export function IdlePanel({ gaugeLabel, startLabel, startAria, hint, disabled, onStart }: IdlePanelProps) {
   return (
     <div className="flex flex-1 animate-fade-in flex-col items-center justify-center gap-7">
       <div className="flex w-full justify-center">
@@ -27,14 +26,6 @@ export function IdlePanel({ gaugeLabel, startLabel, startAria, hint, disabled, m
           <span className="absolute inset-x-0 bottom-1.5 text-center text-[13px] text-muted">{hint}</span>
         </Gauge>
       </div>
-      <dl className="m-0 grid w-full grid-cols-3 border-y border-line">
-        {metrics.map((metric, index) => (
-          <div key={metric.label} className={`py-3.5 text-center ${index > 0 ? 'border-l border-line' : ''}`}>
-            <dt className="text-[13px] text-text3">{metric.label}</dt>
-            <dd className="num m-0 text-[22px]">{metric.value}</dd>
-          </div>
-        ))}
-      </dl>
     </div>
   );
 }

@@ -35,7 +35,7 @@ export function NotStarlinkNotice({ labels, detectedValue, onRetry }: NotStarlin
       ) : null}
       <div className="flex flex-col gap-2.5">
         <h3 className="m-0 text-[16px] font-medium">{labels.checkH}</h3>
-        <ul className="m-0 flex flex-col gap-1.5 pl-5 text-[15px] text-text2">
+        <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 text-[15px] text-text2">
           {labels.checks.map((check) => (
             <li key={check}>{check}</li>
           ))}

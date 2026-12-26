@@ -49,13 +49,13 @@ export function ExportMenu({ label, items, busy, error }: ExportMenuProps) {
         aria-controls={menuId}
         disabled={busy}
         onClick={() => setOpen((value) => !value)}
-        className={outlineButton}
+        className={`${outlineButton} w-full sm:w-auto`}
       >
         <DownloadIcon />
         {label}
       </button>
       {open ? (
-        <ul id={menuId} className="absolute left-0 top-12 z-20 min-w-52 rounded-lg border border-line bg-white p-1 shadow-lg">
+        <ul id={menuId} className="absolute left-0 top-12 sm:left-auto sm:right-0 z-20 min-w-52 rounded-lg border border-line bg-white p-1 shadow-lg">
           {items.map((item) => (
             <li key={item.key}>
               {item.href ? (
@@ -79,7 +79,7 @@ export function ExportMenu({ label, items, busy, error }: ExportMenuProps) {
         </ul>
       ) : null}
       {error ? (
-        <p role="alert" className="absolute left-0 top-12 whitespace-nowrap text-[13px] text-danger">
+        <p role="alert" className="absolute left-0 top-12 sm:left-auto sm:right-0 whitespace-nowrap text-[13px] text-danger">
           {error}
         </p>
       ) : null}

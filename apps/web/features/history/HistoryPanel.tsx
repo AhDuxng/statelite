@@ -62,6 +62,7 @@ export function HistoryPanel() {
     time: formatDateTime(item.createdAt, locale),
     place: provinceName(item, locale) ?? common('dash'),
     mode: modeT(item.mode),
+    placeAndMode: [provinceName(item, locale), modeT(item.mode)].filter(Boolean).join(' - '),
     dl: formatSpeed(item.dlMbps, unit, locale),
     ul: formatSpeed(item.ulMbps, unit, locale),
     rtt: formatMs(item.rttIdleMs, locale),
@@ -97,16 +98,17 @@ export function HistoryPanel() {
         />
       }
       trend={
-        <LineChart
-          chartRef={chartRef}
-          ariaLabel={t('trendAria')}
-          height={200}
-          emptyText={computed.length > 1 ? null : common('notEnoughData')}
-          legend={[
-            { label: `${t('dl')} (${unitLabel})`, color: dlColor },
-            { label: `${t('ul')} (${unitLabel})`, color: ulColor },
-          ]}
-        />
+        computed.length > 1 ? (
+          <LineChart
+            chartRef={chartRef}
+            ariaLabel={t('trendAria')}
+            height={200}
+            legend={[
+              { label: `${t('dl')} (${unitLabel})`, color: dlColor },
+              { label: `${t('ul')} (${unitLabel})`, color: ulColor },
+            ]}
+          />
+        ) : null
       }
       table={
         <HistoryTable

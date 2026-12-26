@@ -76,7 +76,6 @@ export async function ReportPage({ report, periods, sort, locale }: { report: Re
         current: key === sort,
       }))}
       sortKey={sort}
-      sortedBy={t('sortedBy', { metric: tabLabel(sort).toLowerCase() })}
       rows={sorted.map((row) => ({
         code: row.code,
         name: name(row),
@@ -85,9 +84,8 @@ export async function ReportPage({ report, periods, sort, locale }: { report: Re
         ul: speed(row.ulMbps),
         rtt: formatMs(row.rttMs, locale),
       }))}
-      trend={<ReportTrend trend={report.trend} metric={sort} metricLabel={tabLabel(sort)} />}
+      trend={report.trend.length > 1 ? <ReportTrend trend={report.trend} metric={sort} metricLabel={tabLabel(sort)} /> : null}
       actions={<ReportExport report={report} />}
-      illustration={<img src="/illustrations/constellation.svg" alt="" loading="lazy" width={320} height={200} className="h-auto w-full rounded-2xl" />}
     />
   );
 }

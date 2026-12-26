@@ -38,10 +38,12 @@ export function HistoryView(props: HistoryViewProps) {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {props.periodSelector}
-          <a href={props.csvHref} download title={labels.csvNote} className={outlineButton}>
-            <DownloadIcon />
-            {labels.csv}
-          </a>
+          {props.empty ? null : (
+            <a href={props.csvHref} download title={labels.csvNote} className={outlineButton}>
+              <DownloadIcon />
+              {labels.csv}
+            </a>
+          )}
         </div>
       </div>
       {props.statusText ? <p className="m-0 text-[15px] text-muted">{props.statusText}</p> : null}
@@ -54,10 +56,12 @@ export function HistoryView(props: HistoryViewProps) {
         </div>
       ) : (
         <>
-          <section className="flex flex-col gap-3">
-            <h2 className="m-0 text-[20px] font-medium text-deep">{labels.trend}</h2>
-            {props.trend}
-          </section>
+          {props.trend ? (
+            <section className="flex flex-col gap-3">
+              <h2 className="m-0 text-[20px] font-medium text-deep">{labels.trend}</h2>
+              {props.trend}
+            </section>
+          ) : null}
           {props.table}
           <div className="flex flex-wrap items-center justify-between gap-4">
             {props.hasMore ? (

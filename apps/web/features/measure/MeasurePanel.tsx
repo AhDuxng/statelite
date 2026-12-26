@@ -116,7 +116,7 @@ export function MeasurePanel() {
 
   const node = nodeSelection.selectedNode;
   const nodeRtt = node ? nodeSelection.rtts[node.id] : undefined;
-  const serverText = node ? t('serverLine', { name: node.name, id: node.id }) : nodeSelection.loading || nodeSelection.pinging ? t('serverPicking') : t('serverNone');
+  const serverText = node ? node.name : nodeSelection.loading || nodeSelection.pinging ? t('serverPicking') : t('serverNone');
   const serverMeta = [
     typeof nodeRtt === 'number' ? t('serverRtt', { rtt: formatMs(nodeRtt, locale) }) : null,
     node && nodeSelection.selectionMode === 'auto' ? `(${common('auto')})` : null,
@@ -231,7 +231,7 @@ export function MeasurePanel() {
         title={notStarlink ? scanT('titleNotStarlink') : scanT('titleSearching')}
         body={notStarlink ? scanT('bodyNotStarlink') : connectionInfo.isError ? scanT('bodyApiDown') : scanT('bodySearching')}
         retrying={notStarlink || connectionInfo.isError ? scanT('retrying') : null}
-        steps={[networkStep, serverStep]}
+        steps={notStarlink ? [] : [networkStep, serverStep]}
         tips={notStarlink ? [notStarlinkT('c1'), notStarlinkT('c2'), notStarlinkT('c3')] : []}
         mapLabel={notStarlink ? notStarlinkT('seeMap') : null}
         failed={notStarlink || connectionInfo.isError}
@@ -247,11 +247,6 @@ export function MeasurePanel() {
         startAria={t('startAria')}
         hint={measurement.error === 'aborted' ? t('aborted') : t('startHint', { seconds })}
         disabled={!ready && !nodeSelection.failed}
-        metrics={[
-          { label: t('dl'), value: common('dash') },
-          { label: t('ul'), value: common('dash') },
-          { label: t('rttIdle'), value: common('dash') },
-        ]}
         onStart={requestStart}
       />
     );

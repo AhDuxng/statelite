@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { Compare } from '@statelite/api-client/types';
-import { outlineButton } from '@/components/ui/buttonStyles';
 import { useSpeedUnit } from '@/features/settings/hooks/useSpeedUnit';
 import { formatMs, formatNumber, formatSpeed } from '@/lib/format';
 import { CompareBars, type CompareBar } from './components/CompareBars';
@@ -15,7 +14,6 @@ import { groupLabelKey } from './lib/resultView';
 interface CompareFeatureProps {
   sessionId: string;
   provinceName: string | null;
-  variant: 'button' | 'summary';
 }
 
 function useBars(data: Compare | undefined): CompareBar[] {
@@ -52,7 +50,7 @@ function useBars(data: Compare | undefined): CompareBar[] {
   return bars;
 }
 
-export function CompareFeature({ sessionId, provinceName, variant }: CompareFeatureProps) {
+export function CompareFeature({ sessionId, provinceName }: CompareFeatureProps) {
   const t = useTranslations('compare');
   const resultT = useTranslations('result');
   const common = useTranslations('common');
@@ -60,7 +58,7 @@ export function CompareFeature({ sessionId, provinceName, variant }: CompareFeat
   const [open, setOpen] = useState(false);
   const [metric, setMetric] = useState<CompareMetric>('dl');
   const [scope, setScope] = useState<CompareScope>(provinceName ? 'province' : 'vn');
-  const summary = useCompare(variant === 'summary' ? sessionId : null, 'dl', provinceName ? 'province' : 'vn');
+  const summary = useCompare(sessionId, 'dl', provinceName ? 'province' : 'vn');
   const detail = useCompare(open ? sessionId : null, metric, scope);
   const summaryBars = useBars(summary.data);
   const detailBars = useBars(detail.data);
@@ -95,17 +93,6 @@ export function CompareFeature({ sessionId, provinceName, variant }: CompareFeat
     />
   );
 
-  if (variant === 'button') {
-    return (
-      <>
-        <button type="button" onClick={() => setOpen(true)} className={outlineButton}>
-          {resultT('compare')}
-        </button>
-        {dialog}
-      </>
-    );
-  }
-
   const data = summary.data;
   const place =
     data?.scopeUsed === 'province' && provinceName
@@ -122,7 +109,7 @@ export function CompareFeature({ sessionId, provinceName, variant }: CompareFeat
         note={note}
         emptyText={summary.isPending ? common('loading') : summary.isError ? t('error') : summaryBars.length === 0 ? resultT('compareNotEnough') : null}
         bars={<CompareBars bars={summaryBars} />}
-        moreLabel={resultT('compare')}
+        moreLabel={resultT('compareMore')}
         onMore={() => setOpen(true)}
       />
       {dialog}

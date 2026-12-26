@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Disclosure } from '@/components/ui/Disclosure';
 import { DeviceIcon, PopIcon, ServerIcon } from '@/components/ui/icons';
 
 export interface LatencyPathStop {
@@ -20,6 +21,7 @@ interface LatencyPathProps {
   segments: [LatencyPathSegment, LatencyPathSegment];
   total: { label: string; value: string };
   unit: string;
+  noteLabel: string;
   note: string;
 }
 
@@ -77,7 +79,7 @@ function Segment({ segment, unit, index }: { segment: LatencyPathSegment; unit: 
   );
 }
 
-export function LatencyPath({ title, lead, stops, segments, total, unit, note }: LatencyPathProps) {
+export function LatencyPath({ title, lead, stops, segments, total, unit, noteLabel, note }: LatencyPathProps) {
   const first = Math.min(1 - minLayoutShare, Math.max(minLayoutShare, segments[0].share));
   return (
     <section className="flex flex-col gap-6 rounded-2xl border border-line bg-panel p-5 md:gap-7 md:p-7">
@@ -104,7 +106,9 @@ export function LatencyPath({ title, lead, stops, segments, total, unit, note }:
         <Segment segment={segments[1]} unit={unit} index={1} />
         <Stop stop={stops[2]} icon={<ServerIcon />} index={2} />
       </ol>
-      <p className="m-0 border-t border-line pt-4 text-[13px] text-muted">{note}</p>
+      <Disclosure label={noteLabel}>
+        <p className="m-0">{note}</p>
+      </Disclosure>
     </section>
   );
 }
