@@ -23,6 +23,7 @@ deploy/inventory.yaml
 statelite-docs/
 *.md
 *.mdx
+!/README.md
 
 # Editor, OS and tool state
 .DS_Store
