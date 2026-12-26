@@ -14,7 +14,7 @@ func commentJSON(c store.CommentRow, viewer *store.Account) map[string]any {
 		edited = c.EditedAt.UTC().Format(time.RFC3339)
 	}
 	return map[string]any{
-		"id": c.ID, "body": c.Body, "author": authorJSON(c.AccountID, c.AuthorEmail, c.Anonymous), "mine": isMine(viewer, c.AccountID),
+		"id": c.ID, "body": c.Body, "author": authorJSON(viewer, c.AccountID, c.AuthorEmail, c.Anonymous), "mine": isMine(viewer, c.AccountID),
 		"hidden": c.HiddenAt != nil, "createdAt": c.CreatedAt.UTC().Format(time.RFC3339), "editedAt": edited,
 	}
 }
@@ -26,9 +26,6 @@ type commentBody struct {
 }
 
 func (s *Server) handleCreateComment(w http.ResponseWriter, r *http.Request) {
-	if !s.sameOrigin(w, r) {
-		return
-	}
 	a, ok := s.requireAccount(w, r)
 	if !ok {
 		return
@@ -66,9 +63,6 @@ func (s *Server) handleCreateComment(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) ownComment(w http.ResponseWriter, r *http.Request) (*store.Account, *store.CommentRow, bool) {
-	if !s.sameOrigin(w, r) {
-		return nil, nil, false
-	}
 	a, ok := s.requireAccount(w, r)
 	if !ok {
 		return nil, nil, false
@@ -146,9 +140,6 @@ func (s *Server) handleDeleteComment(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleCreateReport(w http.ResponseWriter, r *http.Request) {
-	if !s.sameOrigin(w, r) {
-		return
-	}
 	a, ok := s.requireAccount(w, r)
 	if !ok {
 		return

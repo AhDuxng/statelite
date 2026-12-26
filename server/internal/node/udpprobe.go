@@ -1,10 +1,14 @@
 package node
 
 import (
+	"bytes"
+	"crypto/rand"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -12,12 +16,15 @@ import (
 	"github.com/pion/logging"
 	"github.com/pion/webrtc/v4"
 
+	"github.com/statelite/statelite/server/internal/netclass"
 	"github.com/statelite/statelite/server/internal/protocol"
 )
 
 const (
 	udpLabel      = "probe"
 	udpPacketSize = 32
+	udpSeqSize    = 4
+	udpNonceSize  = 8
 	udpOfferWait  = 5 * time.Second
 	udpOpenWait   = 5 * time.Second
 	udpReportWait = 3 * time.Second
@@ -32,7 +39,7 @@ const (
 )
 
 // UDPProbe answers WebRTC offers on one UDP port. ICE-lite with the public address as the only
-// candidate: the browser connects straight to the node, no STUN or TURN server (CLAUDE.md rule 5).
+// candidate: the browser connects straight to the node, no STUN or TURN server (project rule 5).
 type UDPProbe struct {
 	api  *webrtc.API
 	conn net.PacketConn
@@ -66,12 +73,17 @@ type udpChannel struct {
 	opened chan struct{}
 }
 
-func (u *UDPProbe) answer(offer string, onEcho func(seq int)) (*udpChannel, string, error) {
+func (u *UDPProbe) answer(offer string, onEcho func(data []byte), fromClient func(address string) bool) (*udpChannel, string, error) {
 	pc, err := u.api.NewPeerConnection(webrtc.Configuration{})
 	if err != nil {
 		return nil, "", fmt.Errorf("peer connection: %w", err)
 	}
 	ch := &udpChannel{pc: pc, opened: make(chan struct{})}
+	pc.SCTP().Transport().ICETransport().OnSelectedCandidatePairChange(func(pair *webrtc.ICECandidatePair) {
+		if !fromClient(pair.Remote.Address) {
+			go pc.Close()
+		}
+	})
 	var once sync.Once
 	pc.OnDataChannel(func(dc *webrtc.DataChannel) {
 		if dc.Label() != udpLabel {
@@ -82,9 +94,7 @@ func (u *UDPProbe) answer(offer string, onEcho func(seq int)) (*udpChannel, stri
 			once.Do(func() { close(ch.opened) })
 		})
 		dc.OnMessage(func(msg webrtc.DataChannelMessage) {
-			if len(msg.Data) >= 4 {
-				onEcho(int(binary.BigEndian.Uint32(msg.Data)))
-			}
+			onEcho(msg.Data)
 		})
 	})
 	if err := pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offer}); err != nil {
@@ -129,7 +139,7 @@ func (sess *Session) openUDP(u *UDPProbe) string {
 	if offer == "" {
 		return udpStatusUnsupported
 	}
-	ch, answer, err := u.answer(offer, sess.echoUDP)
+	ch, answer, err := u.answer(offer, sess.echoUDP, sess.udpFromClient)
 	if err != nil {
 		return udpStatusFailed
 	}
@@ -143,6 +153,20 @@ func (sess *Session) openUDP(u *UDPProbe) string {
 	}
 	ch.pc.Close()
 	return udpStatusFailed
+}
+
+// udpFromClient accepts the address the token was issued for, or another Starlink address: a home may use IPv6 for
+// the WebSocket and IPv4 for UDP. Anything else would mix a second network into the loss figures.
+func (sess *Session) udpFromClient(address string) bool {
+	remote, err := netip.ParseAddr(address)
+	if err != nil || !sess.clientAddr.IsValid() {
+		return false
+	}
+	if netclass.ClientPrefix(remote) == netclass.ClientPrefix(sess.clientAddr) {
+		return true
+	}
+	remote = remote.Unmap()
+	return slices.ContainsFunc(sess.pathPrefixes, func(p netip.Prefix) bool { return p.Contains(remote) })
 }
 
 // startUDP sends probes every udpIntervalMs until the returned stop function is called.
@@ -176,29 +200,38 @@ func (sess *Session) startUDP(phase string) func() {
 
 func (sess *Session) sendUDP(dc *webrtc.DataChannel, phase string) {
 	buf := make([]byte, udpPacketSize)
+	var nonce [udpNonceSize]byte
+	_, _ = rand.Read(nonce[:])
 	sess.mu.Lock()
 	seq := len(sess.udpProbes) + 1
 	t := sess.now()
 	sess.udpProbes = append(sess.udpProbes, protocol.UDPProbeRecord{Type: "udp", Seq: seq, Phase: phase, TSent: t, Buffered: dc.BufferedAmount()})
+	sess.udpNonces = append(sess.udpNonces, nonce)
 	sess.udpLastSent = t
 	sess.mu.Unlock()
 	binary.BigEndian.PutUint32(buf, uint32(seq))
+	copy(buf[udpSeqSize:], nonce[:])
 	if err := dc.Send(buf); err != nil {
 		// Never sent, so not a loss: drop the record and reuse the sequence number.
 		sess.mu.Lock()
 		if len(sess.udpProbes) == seq {
-			sess.udpProbes = sess.udpProbes[:seq-1]
+			sess.udpProbes, sess.udpNonces = sess.udpProbes[:seq-1], sess.udpNonces[:seq-1]
 		}
 		sess.mu.Unlock()
 	}
 }
 
-func (sess *Session) echoUDP(seq int) {
+// echoUDP needs the probe's random bytes back, so an echo cannot be sent before the probe arrives.
+func (sess *Session) echoUDP(data []byte) {
 	t := sess.now()
+	if len(data) < udpSeqSize+udpNonceSize {
+		return
+	}
+	seq := int(binary.BigEndian.Uint32(data))
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
 	i := seq - 1
-	if i < 0 || i >= len(sess.udpProbes) || sess.udpProbes[i].TRecv != nil {
+	if i < 0 || i >= len(sess.udpProbes) || sess.udpProbes[i].TRecv != nil || !bytes.Equal(sess.udpNonces[i][:], data[udpSeqSize:udpSeqSize+udpNonceSize]) {
 		return
 	}
 	sess.udpProbes[i].TRecv = &t

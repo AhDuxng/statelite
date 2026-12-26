@@ -7,10 +7,9 @@ import { ApiFailure } from '@/features/account/hooks/useAccount';
 
 export const adminKey = ['admin'] as const;
 
-export function useAdminStats(enabled: boolean) {
+export function useAdminStats() {
   return useQuery({
     queryKey: [...adminKey, 'stats'],
-    enabled,
     queryFn: async (): Promise<AdminStats> => {
       const { data, error } = await apiClient.GET('/v1/admin/stats');
       if (!data) throw new ApiFailure(errorCode(error));
@@ -19,10 +18,9 @@ export function useAdminStats(enabled: boolean) {
   });
 }
 
-export function useAdminReports(status: 'open' | 'resolved', enabled: boolean) {
+export function useAdminReports(status: 'open' | 'resolved') {
   return useQuery({
     queryKey: [...adminKey, 'reports', status],
-    enabled,
     queryFn: async (): Promise<AdminReport[]> => {
       const { data, error } = await apiClient.GET('/v1/admin/abuse-reports', { params: { query: { status } } });
       if (!data) throw new ApiFailure(errorCode(error));
@@ -31,10 +29,9 @@ export function useAdminReports(status: 'open' | 'resolved', enabled: boolean) {
   });
 }
 
-export function useAdminThreads(q: string, enabled: boolean) {
+export function useAdminThreads(q: string) {
   return useQuery({
     queryKey: [...adminKey, 'threads', q],
-    enabled,
     queryFn: async (): Promise<ThreadSummary[]> => {
       const { data, error } = await apiClient.GET('/v1/admin/threads', { params: { query: q ? { q } : {} } });
       if (!data) throw new ApiFailure(errorCode(error));
@@ -43,10 +40,9 @@ export function useAdminThreads(q: string, enabled: boolean) {
   });
 }
 
-export function useAdminComments(onlyHidden: boolean, enabled: boolean) {
+export function useAdminComments(onlyHidden: boolean) {
   return useQuery({
     queryKey: [...adminKey, 'comments', onlyHidden],
-    enabled,
     queryFn: async (): Promise<Comment[]> => {
       const { data, error } = await apiClient.GET('/v1/admin/comments', { params: { query: onlyHidden ? { hidden: '1' } : {} } });
       if (!data) throw new ApiFailure(errorCode(error));
@@ -55,10 +51,9 @@ export function useAdminComments(onlyHidden: boolean, enabled: boolean) {
   });
 }
 
-export function useAdminAccounts(q: string, enabled: boolean) {
+export function useAdminAccounts(q: string) {
   return useQuery({
     queryKey: [...adminKey, 'accounts', q],
-    enabled,
     queryFn: async (): Promise<AdminAccount[]> => {
       const { data, error } = await apiClient.GET('/v1/admin/accounts', { params: { query: q ? { q } : {} } });
       if (!data) throw new ApiFailure(errorCode(error));

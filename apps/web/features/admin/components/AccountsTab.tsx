@@ -11,7 +11,7 @@ export function AccountsTab({ selfId }: { selfId: string }) {
   const t = useTranslations('admin');
   const locale = useLocale();
   const [q, setQ] = useState('');
-  const accounts = useAdminAccounts(q, true);
+  const accounts = useAdminAccounts(q);
   const action = useAdminAction();
   const items = accounts.data ?? [];
   const count = (value: number) => formatNumber(value, locale, 0);

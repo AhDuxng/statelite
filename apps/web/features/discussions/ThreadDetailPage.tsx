@@ -38,7 +38,7 @@ export async function ThreadDetailPage({ id, locale }: { id: string; locale: str
   }
   const { thread, viewer } = detail;
   const now = Date.now();
-  const authorLabels = { anonymous: t('anonymous'), deleted: t('deletedAccount'), you: t('you') };
+  const authorLabels = { anonymous: t('anonymous'), deleted: t('deletedAccount'), member: t('member'), you: t('you') };
   const ms = (v: number | null | undefined) => (typeof v === 'number' ? `${formatMs(v, locale)} ${common('ms')}` : common('dash'));
   const mbps = (v: number | null | undefined) => (typeof v === 'number' ? `${formatNumber(v, locale, 1)} ${common('mbps')}` : common('dash'));
   const r = thread.result;

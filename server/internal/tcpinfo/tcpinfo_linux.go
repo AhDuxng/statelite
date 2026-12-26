@@ -10,7 +10,7 @@ import (
 )
 
 // Read must be called on the kernel socket of the client connection itself; a proxy in
-// front of the node would make these counters describe the proxy hop instead (CLAUDE.md rule 2).
+// front of the node would make these counters describe the proxy hop instead (project rule 2).
 func Read(conn *net.TCPConn) (Info, error) {
 	raw, err := conn.SyscallConn()
 	if err != nil {

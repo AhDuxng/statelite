@@ -65,26 +65,21 @@ func (s *Server) requireAccount(w http.ResponseWriter, r *http.Request) (*store.
 	return a, ok
 }
 
-func (s *Server) requireAdmin(w http.ResponseWriter, r *http.Request) (*store.Account, bool) {
-	a, ok := s.requireAccount(w, r)
-	if !ok {
-		return nil, false
-	}
-	if !s.isAdmin(a) {
-		s.writeError(w, r, http.StatusForbidden, "forbidden", "admin only")
-		return nil, false
-	}
-	return a, true
-}
+type adminHandler func(w http.ResponseWriter, r *http.Request, admin *store.Account)
 
-// sameOrigin rejects state-changing requests that a browser sent from another site. SameSite=Lax already
-// keeps the cookies off such requests; this is the second lock.
-func (s *Server) sameOrigin(w http.ResponseWriter, r *http.Request) bool {
-	if o := r.Header.Get("Origin"); o != "" && o != s.cfg.AppOrigin {
-		s.writeError(w, r, http.StatusForbidden, "forbidden", "cross-site request")
-		return false
+// adminOnly is the single gate of /v1/admin: a handler of this type cannot be routed without it.
+func (s *Server) adminOnly(next adminHandler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		a, ok := s.requireAccount(w, r)
+		if !ok {
+			return
+		}
+		if !s.isAdmin(a) {
+			s.writeError(w, r, http.StatusForbidden, "forbidden", "admin only")
+			return
+		}
+		next(w, r, a)
 	}
-	return true
 }
 
 func (s *Server) startAuthSession(w http.ResponseWriter, r *http.Request, accountID string) error {
@@ -138,9 +133,6 @@ func (s *Server) handleDevLogin(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !s.sameOrigin(w, r) {
-		return
-	}
 	var body struct {
 		Email string `json:"email"`
 	}
@@ -176,9 +168,6 @@ func (s *Server) handleDevLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
-	if !s.sameOrigin(w, r) {
-		return
-	}
 	if c, err := r.Cookie(authCookie); err == nil {
 		if raw, err := base64.RawURLEncoding.DecodeString(c.Value); err == nil {
 			ctx, cancel := dbCtx(r)
@@ -191,9 +180,6 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDeleteAccount(w http.ResponseWriter, r *http.Request) {
-	if !s.sameOrigin(w, r) {
-		return
-	}
 	a, ok := s.requireAccount(w, r)
 	if !ok {
 		return

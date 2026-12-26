@@ -6,7 +6,6 @@ import type { AdminStats } from '@statelite/api-client/types';
 import { RefreshIcon } from '@/components/ui/icons';
 import { linkButton, pageContainer } from '@/components/ui/buttonStyles';
 import { AccountBar } from '@/features/account/AccountBar';
-import { useAccount, useHydrated } from '@/features/account/hooks/useAccount';
 import { Link } from '@/i18n/navigation';
 import { formatDateTime } from '@/lib/format';
 import { AccountsTab } from './components/AccountsTab';
@@ -33,15 +32,11 @@ function AdminDashboard({ selfId, stats }: { selfId: string; stats: AdminStats |
   );
 }
 
-export function AdminPanel() {
+export function AdminPanel({ selfId }: { selfId: string }) {
   const t = useTranslations('admin');
   const d = useTranslations('discussions');
   const locale = useLocale();
-  const account = useAccount();
-  const hydrated = useHydrated();
-  const me = account.data?.account ?? null;
-  const isAdmin = hydrated && Boolean(me?.isAdmin);
-  const stats = useAdminStats(isAdmin);
+  const stats = useAdminStats();
   const { fetching, refresh } = useAdminRefresh();
 
   return (
@@ -50,7 +45,7 @@ export function AdminPanel() {
         <div className="flex max-w-[720px] flex-col gap-3">
           <h1 className="title-display m-0 text-[32px] md:text-[40px]">{t('h1')}</h1>
           <p className="m-0 text-[15px] text-text2">{t('lead')}</p>
-          {isAdmin && stats.dataUpdatedAt ? (
+          {stats.dataUpdatedAt ? (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <p className="num m-0 text-[13px] text-text3">{t('updated', { time: formatDateTime(new Date(stats.dataUpdatedAt).toISOString(), locale) })}</p>
               <button type="button" onClick={() => void refresh()} disabled={fetching} className={`${linkButton} inline-flex items-center gap-1.5 text-[13px] disabled:opacity-60`}>
@@ -66,13 +61,7 @@ export function AdminPanel() {
           <AccountBar />
         </Suspense>
       </div>
-      {!hydrated || account.isPending ? null : !me ? (
-        <p className="m-0 text-[15px] text-text2">{t('signInFirst')}</p>
-      ) : !me.isAdmin ? (
-        <p className="m-0 text-[15px] text-text2">{t('notAdmin')}</p>
-      ) : (
-        <AdminDashboard selfId={me.id} stats={stats.data} />
-      )}
+      <AdminDashboard selfId={selfId} stats={stats.data} />
       <Link href="/discussions" className={`${linkButton} self-start`}>
         {d('back')}
       </Link>

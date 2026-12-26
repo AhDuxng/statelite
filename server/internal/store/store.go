@@ -126,8 +126,12 @@ type Node struct {
 	ActiveSlots int
 }
 
+// SlotHold is how long a requested session keeps its slot on a node while no raw data has arrived.
+const SlotHold = 120 * time.Second
+
 const nodeColumns = `n.id, n.name, n.city, n.region, n.public_host, n.lat, n.lon, n.max_sessions, n.enabled, n.last_seen_at,
-	(SELECT count(*) FROM session s WHERE s.node_id = n.id AND s.status = 'issued' AND s.created_at > now() - interval '120 seconds')::int`
+	(SELECT count(*) FROM session s WHERE s.node_id = n.id AND s.status = 'issued' AND s.created_at > now() - $1::interval
+		AND s.id <> ALL($2::uuid[]))::int`
 
 func scanNode(row pgx.Row) (Node, error) {
 	var n Node
@@ -135,8 +139,12 @@ func scanNode(row pgx.Row) (Node, error) {
 	return n, err
 }
 
-func (s *Store) ListNodes(ctx context.Context) ([]Node, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+nodeColumns+` FROM node n ORDER BY n.id`)
+// ListNodes counts the taken slots of each node, leaving out the sessions in ignored.
+func (s *Store) ListNodes(ctx context.Context, ignored []string) ([]Node, error) {
+	if ignored == nil {
+		ignored = []string{}
+	}
+	rows, err := s.pool.Query(ctx, `SELECT `+nodeColumns+` FROM node n ORDER BY n.id`, SlotHold.String(), ignored)
 	if err != nil {
 		return nil, err
 	}

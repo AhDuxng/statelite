@@ -71,6 +71,8 @@ type Server struct {
 	commentAccount *ratelimit.Limiter
 	reportAccount  *ratelimit.Limiter
 
+	reservations reservations
+
 	compareMu    sync.Mutex
 	compareRows  []store.StatRow
 	compareUntil time.Time
@@ -171,13 +173,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /v1/comments/{id}", s.handleDeleteComment)
 	mux.HandleFunc("POST /v1/abuse-reports", s.handleCreateReport)
 
-	mux.HandleFunc("GET /v1/admin/stats", s.handleAdminStats)
-	mux.HandleFunc("GET /v1/admin/abuse-reports", s.handleAdminReports)
-	mux.HandleFunc("POST /v1/admin/abuse-reports/{id}/resolve", s.handleAdminResolveReport)
-	mux.HandleFunc("GET /v1/admin/threads", s.handleAdminThreads)
-	mux.HandleFunc("GET /v1/admin/comments", s.handleAdminComments)
-	mux.HandleFunc("GET /v1/admin/accounts", s.handleAdminAccounts)
-	mux.HandleFunc("PATCH /v1/admin/accounts/{id}", s.handleAdminUpdateAccount)
+	mux.HandleFunc("GET /v1/admin/stats", s.adminOnly(s.handleAdminStats))
+	mux.HandleFunc("GET /v1/admin/abuse-reports", s.adminOnly(s.handleAdminReports))
+	mux.HandleFunc("POST /v1/admin/abuse-reports/{id}/resolve", s.adminOnly(s.handleAdminResolveReport))
+	mux.HandleFunc("GET /v1/admin/threads", s.adminOnly(s.handleAdminThreads))
+	mux.HandleFunc("GET /v1/admin/comments", s.adminOnly(s.handleAdminComments))
+	mux.HandleFunc("GET /v1/admin/accounts", s.adminOnly(s.handleAdminAccounts))
+	mux.HandleFunc("PATCH /v1/admin/accounts/{id}", s.adminOnly(s.handleAdminUpdateAccount))
 
 	mux.HandleFunc("PUT /internal/v1/sessions/{sid}/raw", s.handleIngest)
 	mux.HandleFunc("POST /internal/v1/nodes/{nid}/heartbeat", s.handleHeartbeat)
@@ -193,10 +195,15 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 		start := time.Now()
 		reqID := newRequestID()
 		w.Header().Set("X-Request-Id", reqID)
+		w.Header().Set("X-Content-Type-Options", "nosniff")
 		ctx := context.WithValue(r.Context(), requestIDKey, reqID)
 		r = r.WithContext(ctx)
 		if !strings.HasPrefix(r.URL.Path, "/internal/") && r.ContentLength > 64<<10 {
 			s.writeError(w, r, http.StatusRequestEntityTooLarge, "invalid_request", "body too large")
+			return
+		}
+		if !s.sameOrigin(r) {
+			s.writeError(w, r, http.StatusForbidden, "forbidden", "cross-site request")
 			return
 		}
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
@@ -282,8 +289,19 @@ func (s *Server) handleReady(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
+// sameOrigin rejects state-changing requests that a browser sent from another site. SameSite=Lax already
+// keeps the cookies off such requests; this is the second lock, and it stops other sites from starting tests here.
+func (s *Server) sameOrigin(r *http.Request) bool {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		return true
+	}
+	origin := r.Header.Get("Origin")
+	return origin == "" || origin == s.cfg.AppOrigin
+}
+
 // clientIP trusts X-Forwarded-For only when the TCP peer is a configured proxy (the host nginx);
 // otherwise any client could spoof its address and bypass the Starlink check and rate limits.
+// Only the last hop counts: it is the one our proxy wrote, everything before it came from the client.
 func (s *Server) clientIP(r *http.Request) (netip.Addr, bool) {
 	peer, err := netip.ParseAddrPort(r.RemoteAddr)
 	if err != nil {
@@ -292,9 +310,9 @@ func (s *Server) clientIP(r *http.Request) (netip.Addr, bool) {
 	addr := peer.Addr().Unmap()
 	for _, p := range s.cfg.TrustedProxies {
 		if p.Contains(addr) {
-			if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
-				first := strings.TrimSpace(strings.Split(fwd, ",")[0])
-				if a, err := netip.ParseAddr(first); err == nil {
+			if fwd := strings.Join(r.Header.Values("X-Forwarded-For"), ","); fwd != "" {
+				last := strings.TrimSpace(fwd[strings.LastIndex(fwd, ",")+1:])
+				if a, err := netip.ParseAddr(last); err == nil {
 					return a.Unmap(), true
 				}
 			}
@@ -302,6 +320,17 @@ func (s *Server) clientIP(r *http.Request) (netip.Addr, bool) {
 		}
 	}
 	return addr, true
+}
+
+// rateKey is what the limits count as one client. Starlink delegates up to a /56 to one home, so counting smaller
+// IPv6 ranges would let that home start again with each new /64.
+func rateKey(ip netip.Addr) string {
+	ip = ip.Unmap()
+	if ip.Is4() {
+		return ip.String()
+	}
+	p, _ := ip.Prefix(56)
+	return p.String()
 }
 
 const deviceCookie = "sl_dev"

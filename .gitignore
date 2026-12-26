@@ -27,7 +27,6 @@ statelite-docs/
 # Editor, OS and tool state
 .DS_Store
 .impeccable/
-.claude/
 .vscode/
 .idea/
 *.swp

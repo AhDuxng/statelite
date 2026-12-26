@@ -1,5 +1,9 @@
 # nginx vhost for Statelite on a shared host. Render with APP_DOMAIN, PUBLIC_DATA_HOST_DIR and BASEMAP_HOST_DIR (install.sh does it).
 # The measurement node is NOT behind this proxy: it terminates TLS itself on :8443.
+# Slows down anyone copying the data in bulk or guessing links. Many Starlink homes share one IPv4 address, so the
+# limit leaves room for several people at once.
+limit_req_zone $binary_remote_addr zone=statelite_api:10m rate=30r/s;
+
 upstream statelite_api { server 127.0.0.1:18080; keepalive 16; }
 upstream statelite_web { server 127.0.0.1:13000; keepalive 16; }
 
@@ -31,6 +35,8 @@ server {
     location /internal/ { return 404; }
 
     location /v1/ {
+        limit_req zone=statelite_api burst=120 nodelay;
+        limit_req_status 429;
         proxy_pass http://statelite_api;
         proxy_http_version 1.1;
         proxy_set_header Connection "";
@@ -44,6 +50,7 @@ server {
     location /data/ {
         alias ${PUBLIC_DATA_HOST_DIR}/;
         add_header Cache-Control "public, max-age=300" always;
+        add_header X-Content-Type-Options "nosniff" always;
         add_header Strict-Transport-Security "max-age=31536000" always;
         types { application/json json; application/geo+json geojson; }
         default_type application/json;
@@ -53,6 +60,7 @@ server {
     location /basemap/ {
         alias ${BASEMAP_HOST_DIR}/;
         add_header Cache-Control "public, max-age=86400" always;
+        add_header X-Content-Type-Options "nosniff" always;
         add_header Strict-Transport-Security "max-age=31536000" always;
         types { application/octet-stream pmtiles; application/x-protobuf pbf; application/json json; image/png png; }
         default_type application/octet-stream;

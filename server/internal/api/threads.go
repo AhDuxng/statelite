@@ -41,9 +41,10 @@ func cleanLabels(in []string) ([]string, bool) {
 	return out, len(out) <= maxLabels
 }
 
-func authorJSON(accountID, email *string, anonymous bool) map[string]any {
+// authorJSON gives the email to signed-in people only, so a crawler cannot collect addresses from public posts.
+func authorJSON(viewer *store.Account, accountID, email *string, anonymous bool) map[string]any {
 	out := map[string]any{"email": nil, "anonymous": anonymous, "deleted": accountID == nil}
-	if !anonymous && email != nil {
+	if viewer != nil && !anonymous && email != nil {
 		out["email"] = *email
 	}
 	return out
@@ -56,7 +57,7 @@ func isMine(viewer *store.Account, accountID *string) bool {
 func (s *Server) threadJSON(t *store.ThreadRow, viewer *store.Account, withBody bool) map[string]any {
 	out := map[string]any{
 		"id": t.ID, "title": t.Title, "labels": t.Labels, "status": t.Status, "locked": t.Locked, "hidden": t.HiddenAt != nil,
-		"author": authorJSON(t.AccountID, t.AuthorEmail, t.Anonymous), "mine": isMine(viewer, t.AccountID),
+		"author": authorJSON(viewer, t.AccountID, t.AuthorEmail, t.Anonymous), "mine": isMine(viewer, t.AccountID),
 		"commentCount": t.CommentCount, "createdAt": t.CreatedAt.UTC().Format(time.RFC3339),
 		"updatedAt": t.UpdatedAt.UTC().Format(time.RFC3339), "lastActivityAt": t.LastActivityAt.UTC().Format(time.RFC3339),
 		"result": map[string]any{
@@ -216,9 +217,6 @@ type threadBody struct {
 }
 
 func (s *Server) handleCreateThread(w http.ResponseWriter, r *http.Request) {
-	if !s.sameOrigin(w, r) {
-		return
-	}
 	a, ok := s.requireAccount(w, r)
 	if !ok {
 		return
@@ -277,9 +275,6 @@ func (s *Server) handleCreateThread(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleUpdateThread(w http.ResponseWriter, r *http.Request) {
-	if !s.sameOrigin(w, r) {
-		return
-	}
 	a, ok := s.requireAccount(w, r)
 	if !ok {
 		return
@@ -330,9 +325,6 @@ func (s *Server) handleUpdateThread(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDeleteThread(w http.ResponseWriter, r *http.Request) {
-	if !s.sameOrigin(w, r) {
-		return
-	}
 	a, ok := s.requireAccount(w, r)
 	if !ok {
 		return

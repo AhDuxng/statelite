@@ -19,6 +19,20 @@ type Entry struct {
 	Pop     string
 }
 
+// Starlink announces nothing wider than /15 and /28 (config/starlink-as14593.txt). A feed that claims more is
+// broken, and trusting it would open the test to every network inside that range.
+const (
+	minBitsV4 = 15
+	minBitsV6 = 28
+)
+
+func tooWide(p netip.Prefix) bool {
+	if p.Addr().Is4() {
+		return p.Bits() < minBitsV4
+	}
+	return p.Bits() < minBitsV6
+}
+
 func Parse(feed, pops io.Reader) ([]Entry, error) {
 	popByPrefix := map[netip.Prefix]string{}
 	if pops != nil {
@@ -49,6 +63,9 @@ func Parse(feed, pops io.Reader) ([]Entry, error) {
 		p, err := netip.ParsePrefix(strings.TrimSpace(row[0]))
 		if err != nil {
 			continue
+		}
+		if tooWide(p) || !p.Addr().IsGlobalUnicast() || p.Addr().IsPrivate() {
+			return nil, fmt.Errorf("feed.csv: refusing the whole feed, prefix %s cannot be a Starlink customer range", p)
 		}
 		e := Entry{Prefix: p.Masked(), Country: strings.ToUpper(strings.TrimSpace(row[1]))}
 		if len(row) > 2 {

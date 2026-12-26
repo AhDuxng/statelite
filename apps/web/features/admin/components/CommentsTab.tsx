@@ -13,7 +13,7 @@ export function CommentsTab() {
   const d = useTranslations('discussions');
   const locale = useLocale();
   const [filter, setFilter] = useState<'all' | 'hidden'>('all');
-  const comments = useAdminComments(filter === 'hidden', true);
+  const comments = useAdminComments(filter === 'hidden');
   const action = useAdminAction();
   const items = comments.data ?? [];
 

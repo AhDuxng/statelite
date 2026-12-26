@@ -18,10 +18,7 @@ func timeOrNil(t *time.Time) any {
 	return t.UTC().Format(time.RFC3339)
 }
 
-func (s *Server) handleAdminStats(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.requireAdmin(w, r); !ok {
-		return
-	}
+func (s *Server) handleAdminStats(w http.ResponseWriter, r *http.Request, _ *store.Account) {
 	ctx, cancel := dbCtx(r)
 	defer cancel()
 	st, err := s.store.AdminStats(ctx)
@@ -42,10 +39,7 @@ func (s *Server) handleAdminStats(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Server) handleAdminReports(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.requireAdmin(w, r); !ok {
-		return
-	}
+func (s *Server) handleAdminReports(w http.ResponseWriter, r *http.Request, _ *store.Account) {
 	open := r.URL.Query().Get("status") != "resolved"
 	ctx, cancel := dbCtx(r)
 	defer cancel()
@@ -65,13 +59,7 @@ func (s *Server) handleAdminReports(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
-func (s *Server) handleAdminResolveReport(w http.ResponseWriter, r *http.Request) {
-	if !s.sameOrigin(w, r) {
-		return
-	}
-	if _, ok := s.requireAdmin(w, r); !ok {
-		return
-	}
+func (s *Server) handleAdminResolveReport(w http.ResponseWriter, r *http.Request, _ *store.Account) {
 	id, ok := threadIDParam(r)
 	if !ok {
 		s.writeError(w, r, http.StatusNotFound, "not_found", "report not found")
@@ -90,11 +78,7 @@ func (s *Server) handleAdminResolveReport(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) handleAdminThreads(w http.ResponseWriter, r *http.Request) {
-	viewer, ok := s.requireAdmin(w, r)
-	if !ok {
-		return
-	}
+func (s *Server) handleAdminThreads(w http.ResponseWriter, r *http.Request, viewer *store.Account) {
 	query, okQuery := cleanText(r.URL.Query().Get("q"), 0, 100)
 	if !okQuery {
 		s.writeError(w, r, http.StatusBadRequest, "invalid_request", "query too long")
@@ -116,11 +100,7 @@ func (s *Server) handleAdminThreads(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
-func (s *Server) handleAdminComments(w http.ResponseWriter, r *http.Request) {
-	viewer, ok := s.requireAdmin(w, r)
-	if !ok {
-		return
-	}
+func (s *Server) handleAdminComments(w http.ResponseWriter, r *http.Request, viewer *store.Account) {
 	ctx, cancel := dbCtx(r)
 	defer cancel()
 	rows, err := s.store.RecentComments(ctx, r.URL.Query().Get("hidden") == "1", 200)
@@ -137,10 +117,7 @@ func (s *Server) handleAdminComments(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
-func (s *Server) handleAdminAccounts(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.requireAdmin(w, r); !ok {
-		return
-	}
+func (s *Server) handleAdminAccounts(w http.ResponseWriter, r *http.Request, _ *store.Account) {
 	query, okQuery := cleanText(strings.ToLower(r.URL.Query().Get("q")), 0, 254)
 	if !okQuery {
 		s.writeError(w, r, http.StatusBadRequest, "invalid_request", "query too long")
@@ -164,14 +141,7 @@ func (s *Server) handleAdminAccounts(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
-func (s *Server) handleAdminUpdateAccount(w http.ResponseWriter, r *http.Request) {
-	if !s.sameOrigin(w, r) {
-		return
-	}
-	admin, ok := s.requireAdmin(w, r)
-	if !ok {
-		return
-	}
+func (s *Server) handleAdminUpdateAccount(w http.ResponseWriter, r *http.Request, admin *store.Account) {
 	id := r.PathValue("id")
 	var body struct {
 		Banned *bool `json:"banned"`

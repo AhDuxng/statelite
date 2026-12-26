@@ -47,7 +47,7 @@ func (s *Server) toNodeJSON(n store.Node, now time.Time) nodeJSON {
 func (s *Server) handleNodes(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := dbCtx(r)
 	defer cancel()
-	nodes, err := s.store.ListNodes(ctx)
+	nodes, err := s.store.ListNodes(ctx, s.reservations.ignored("", time.Now()))
 	if err != nil {
 		s.internalError(w, r, err)
 		return
@@ -61,10 +61,10 @@ func (s *Server) handleNodes(w http.ResponseWriter, r *http.Request) {
 }
 
 // pickNode balances load as in docs/14 §4.2: enabled, recent heartbeat, same region, most free slots.
-func (s *Server) pickNode(r *http.Request, requested *string, now time.Time) (*store.Node, error) {
+func (s *Server) pickNode(r *http.Request, requested *string, now time.Time, client string) (*store.Node, error) {
 	ctx, cancel := dbCtx(r)
 	defer cancel()
-	nodes, err := s.store.ListNodes(ctx)
+	nodes, err := s.store.ListNodes(ctx, s.reservations.ignored(client, now))
 	if err != nil {
 		return nil, err
 	}

@@ -2,6 +2,8 @@ package node
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/binary"
 	"time"
 
 	"github.com/statelite/statelite/server/internal/protocol"
@@ -166,17 +168,26 @@ func (sess *Session) sendProbe(phase string) {
 	sess.mu.Lock()
 	seq := len(sess.probes) + 1
 	t := sess.now()
-	sess.probeIndex[seq] = len(sess.probes)
+	wire := probeID()
+	sess.probeIndex[wire] = len(sess.probes)
 	sess.probes = append(sess.probes, protocol.ProbeRecord{Type: "probe", Seq: seq, Phase: phase, TSent: t})
 	sess.mu.Unlock()
-	sess.send(protocol.Probe{Type: "probe", Seq: seq, T: t})
+	sess.send(protocol.Probe{Type: "probe", Seq: wire, T: t})
 }
 
-func (sess *Session) ackProbe(seq int) {
+// probeID is what the browser must send back. It is random so that a client cannot answer a probe before it
+// arrives and fake a low latency; 52 bits stay exact in a JavaScript number.
+func probeID() int {
+	var b [8]byte
+	_, _ = rand.Read(b[:])
+	return int(binary.BigEndian.Uint64(b[:])>>12) | 1
+}
+
+func (sess *Session) ackProbe(wire int) {
 	t := sess.now()
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
-	i, ok := sess.probeIndex[seq]
+	i, ok := sess.probeIndex[wire]
 	if !ok || sess.probes[i].TRecv != nil {
 		return
 	}

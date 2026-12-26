@@ -123,7 +123,7 @@ func nextBackoff(current, maxBackoff time.Duration) time.Duration {
 }
 
 // upload deletes nothing itself: the caller moves the file to acked/ only after a 2xx for the
-// exact sha256 that was sent, so the spool survives any central outage (CLAUDE.md rule 6).
+// exact sha256 that was sent, so the spool survives any central outage (project rule 6).
 func (u *Uploader) upload(ctx context.Context, path, sid string) (uploadOutcome, error) {
 	body, err := os.ReadFile(path)
 	if err != nil {

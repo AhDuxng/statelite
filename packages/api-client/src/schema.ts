@@ -981,7 +981,7 @@ export interface components {
         /** @enum {string} */
         ThreadLabel: "slow_speed" | "high_latency" | "dropouts" | "obstruction" | "weather" | "setup" | "question" | "research";
         Author: {
-            /** @description Null when the author chose anonymous or deleted the account */
+            /** @description Null when the reader is not signed in, or when the author chose anonymous or deleted the account */
             email: string | null;
             anonymous: boolean;
             deleted: boolean;
@@ -1361,6 +1361,7 @@ export interface operations {
                     "application/json": components["schemas"]["Compare"];
                 };
             };
+            401: components["responses"]["Error"];
             404: components["responses"]["Error"];
         };
     };
@@ -1384,6 +1385,8 @@ export interface operations {
                     "application/json": components["schemas"]["Insights"];
                 };
             };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     setVisibility: {

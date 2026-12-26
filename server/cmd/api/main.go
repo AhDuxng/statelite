@@ -90,7 +90,7 @@ func parsePrefixes(list string) ([]netip.Prefix, error) {
 }
 
 // parseRefTargets reads "id=host:port,id=host:port". Each target is an outbound connection from every node, so
-// adding one needs the owner's approval (CLAUDE.md rule 5).
+// adding one needs the owner's approval (project rule 5).
 func parseRefTargets(list string) ([]api.RefTarget, error) {
 	var out []api.RefTarget
 	for _, item := range strings.Split(list, ",") {

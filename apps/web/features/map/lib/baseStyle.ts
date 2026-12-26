@@ -9,7 +9,7 @@ const sea = '#D6EBEE';
 
 // OSM names and Chinese-administered places inside the East Sea are never drawn from the basemap;
 // Hoang Sa and Truong Sa stay inside Vietnam's Natural Earth polygon and are named by sovereignty.ts
-// (CLAUDE.md rule 10).
+// (project rule 10).
 const eastSea: GeoJSON.Polygon = {
   type: 'Polygon',
   coordinates: [

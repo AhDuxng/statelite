@@ -65,11 +65,12 @@ export function threadQueryString(query: ThreadQuery, change: Partial<ThreadQuer
 export interface AuthorLabels {
   anonymous: string;
   deleted: string;
+  member: string;
   you: string;
 }
 
 export function authorName(author: Author, mine: boolean, labels: AuthorLabels): string {
-  const name = author.deleted ? labels.deleted : author.anonymous || !author.email ? labels.anonymous : author.email;
+  const name = author.deleted ? labels.deleted : author.anonymous ? labels.anonymous : (author.email ?? labels.member);
   return mine ? `${name} (${labels.you})` : name;
 }
 

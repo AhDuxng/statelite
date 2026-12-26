@@ -32,7 +32,7 @@ func (s *Server) handleConnection(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, r, http.StatusBadRequest, "invalid_request", "cannot determine client address")
 		return
 	}
-	if allowed, retry := s.connectionIP.Allow(ip.String(), time.Now()); !allowed {
+	if allowed, retry := s.connectionIP.Allow(rateKey(ip), time.Now()); !allowed {
 		s.rateLimited(w, r, retry)
 		return
 	}
@@ -73,15 +73,11 @@ func (s *Server) handleInsights(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"enabled": false, "needs": []any{}})
 		return
 	}
-	id := r.PathValue("id")
-	if uuid.Validate(id) != nil {
-		s.writeError(w, r, http.StatusNotFound, "not_found", "session not found")
+	v, _, ok := s.ownedSession(w, r)
+	if !ok {
 		return
 	}
-	ctx, cancel := dbCtx(r)
-	defer cancel()
-	v, err := s.store.GetSession(ctx, id)
-	if err != nil || v.Result == nil {
+	if v.Result == nil {
 		s.writeError(w, r, http.StatusNotFound, "not_found", "session not found")
 		return
 	}
@@ -113,15 +109,15 @@ func (s *Server) handleCompare(w http.ResponseWriter, r *http.Request) {
 	if scope == "" {
 		scope = "province"
 	}
-	id := r.PathValue("id")
-	if metricName == "" || (scope != "province" && scope != "vn") || uuid.Validate(id) != nil {
+	if metricName == "" || (scope != "province" && scope != "vn") {
 		s.writeError(w, r, http.StatusBadRequest, "invalid_request", "metric must be dl|ul|rtt, scope province|vn")
 		return
 	}
-	ctx, cancel := dbCtx(r)
-	defer cancel()
-	v, err := s.store.GetSession(ctx, id)
-	if err != nil || v.Result == nil {
+	v, _, ok := s.ownedSession(w, r)
+	if !ok {
+		return
+	}
+	if v.Result == nil {
 		s.writeError(w, r, http.StatusNotFound, "not_found", "session not found")
 		return
 	}
@@ -368,7 +364,7 @@ func (s *Server) handleHeartbeat(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
-	nodes, err := s.store.ListNodes(ctx)
+	nodes, err := s.store.ListNodes(ctx, nil)
 	if err != nil {
 		s.internalError(w, r, err)
 		return

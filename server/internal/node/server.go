@@ -122,7 +122,7 @@ type connKey struct{}
 func (s *Server) Serve(ctx context.Context, rawListener net.Listener, tlsConfig *tls.Config) error {
 	ccL := &ccListener{Listener: rawListener, algo: s.cfg.CcAlgo, logger: s.logger}
 	// HTTP/2 must stay off: it would multiplex every browser stream onto one TCP flow and
-	// the "parallel streams" would no longer be separate connections (CLAUDE.md rule 3).
+	// the "parallel streams" would no longer be separate connections (project rule 3).
 	tlsConfig.NextProtos = []string{"http/1.1"}
 	tlsConfig.MinVersion = tls.VersionTLS12
 	s.httpSrv = &http.Server{

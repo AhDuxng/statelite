@@ -166,6 +166,7 @@ type Session struct {
 	client       []protocol.ClientRecord
 	clientEvents []protocol.ClientEventRecord
 	udpProbes    []protocol.UDPProbeRecord
+	udpNonces    [][udpNonceSize]byte
 	udpLastSent  int64
 	udpStatus    *protocol.UDPStatusRecord
 	udpReport    *protocol.UDPReportRecord
@@ -209,6 +210,7 @@ func newSession(parent context.Context, claims *token.Claims, ctrl *websocket.Co
 		probeIndex: make(map[int]int, probeCap),
 		metricsCh:  make(chan string, 8),
 		udpProbes:  make([]protocol.UDPProbeRecord, 0, udpCap),
+		udpNonces:  make([][udpNonceSize]byte, 0, udpCap),
 		udpOffers:  make(chan string, 1),
 		udpReports: make(chan string, 1),
 		nextConnID: 1,

@@ -13,7 +13,7 @@ export function ReportsTab() {
   const d = useTranslations('discussions');
   const locale = useLocale();
   const [status, setStatus] = useState<'open' | 'resolved'>('open');
-  const reports = useAdminReports(status, true);
+  const reports = useAdminReports(status);
   const action = useAdminAction();
   const items = reports.data ?? [];
 

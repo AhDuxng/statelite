@@ -14,7 +14,7 @@ func (s *Server) handleThreadSamplesCSV(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	ip, _ := s.clientIP(r)
-	if allowed, retry := s.csvIP.Allow(ip.String(), time.Now()); !allowed {
+	if allowed, retry := s.csvIP.Allow(rateKey(ip), time.Now()); !allowed {
 		s.rateLimited(w, r, retry)
 		return
 	}
@@ -44,7 +44,7 @@ func (s *Server) handleThreadsCSV(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip, _ := s.clientIP(r)
-	if allowed, retry := s.csvIP.Allow(ip.String(), time.Now()); !allowed {
+	if allowed, retry := s.csvIP.Allow(rateKey(ip), time.Now()); !allowed {
 		s.rateLimited(w, r, retry)
 		return
 	}

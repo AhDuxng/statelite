@@ -43,7 +43,7 @@ func (sp *Spool) Writable() bool {
 }
 
 // Write persists a finished session. The file is fsynced and renamed into pending/ before the
-// session counts as done, so a crash after this point never loses measurement data (CLAUDE.md rule 6).
+// session counts as done, so a crash after this point never loses measurement data (project rule 6).
 func (sp *Spool) Write(sid string, records []any) (string, error) {
 	var buf bytes.Buffer
 	if err := protocol.EncodeSpool(&buf, records); err != nil {

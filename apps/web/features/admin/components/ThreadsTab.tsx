@@ -12,7 +12,7 @@ export function ThreadsTab() {
   const d = useTranslations('discussions');
   const locale = useLocale();
   const [q, setQ] = useState('');
-  const threads = useAdminThreads(q, true);
+  const threads = useAdminThreads(q);
   const action = useAdminAction();
   const items = threads.data ?? [];
 

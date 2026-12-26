@@ -18,7 +18,7 @@ interface Place {
   textKey?: keyof SovereigntyText;
 }
 
-// CLAUDE.md rule 10: Hoang Sa and Truong Sa are always drawn and named as Vietnam's. The basemap's own
+// Project rule 10: Hoang Sa and Truong Sa are always drawn and named as Vietnam's. The basemap's own
 // labels in the East Sea are filtered out (baseStyle.ts), so every name there comes from this list.
 const places: Place[] = [
   { kind: 'sea', lon: 113.2, lat: 13.4, textKey: 'bienDong' },

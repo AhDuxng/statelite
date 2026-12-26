@@ -23,7 +23,7 @@ export async function DiscussionsPage({ query, locale }: { query: ThreadQuery; l
   const response = await serverGet<ThreadPage>(`/v1/threads${apiQuery}`, { forwardCookie: true });
   const data = response.data;
   const now = Date.now();
-  const authorLabels = { anonymous: t('anonymous'), deleted: t('deletedAccount'), you: t('you') };
+  const authorLabels = { anonymous: t('anonymous'), deleted: t('deletedAccount'), member: t('member'), you: t('you') };
 
   const rows: ThreadRowData[] = (data?.items ?? []).map((thread) => {
     const place = placeName(thread, locale);

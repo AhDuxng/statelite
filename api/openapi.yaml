@@ -91,6 +91,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Compare" }
+        "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
   /v1/sessions/{id}/insights:
     get:
@@ -102,6 +103,8 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Insights" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /v1/sessions/{id}/visibility:
     post:
       operationId: setVisibility
@@ -957,7 +960,7 @@ components:
       type: object
       required: [email, anonymous, deleted]
       properties:
-        email: { type: [string, "null"], description: "Null when the author chose anonymous or deleted the account" }
+        email: { type: [string, "null"], description: "Null when the reader is not signed in, or when the author chose anonymous or deleted the account" }
         anonymous: { type: boolean }
         deleted: { type: boolean }
     ThreadResult:

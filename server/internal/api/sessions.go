@@ -44,29 +44,30 @@ func (s *Server) handleCreateSession(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, r, http.StatusBadRequest, "invalid_request", "cannot determine client address")
 		return
 	}
-	deviceID, err := s.ensureDevice(w, r)
-	if err != nil {
-		s.internalError(w, r, err)
-		return
-	}
-	now := time.Now()
-	if allowed, retry := s.sessionDevice.Allow(deviceID, now); !allowed {
-		s.rateLimited(w, r, retry)
-		return
-	}
-	if allowed, retry := s.sessionIP.Allow(ip.String(), now); !allowed {
-		s.rateLimited(w, r, retry)
-		return
-	}
 	table := s.table.Load()
 	class, ok := table.Classify(ip)
 	if !ok {
 		s.writeError(w, r, http.StatusForbidden, "not_starlink", "measurements are only available on Starlink")
 		return
 	}
+	now := time.Now()
+	if allowed, retry := s.sessionIP.Allow(rateKey(ip), now); !allowed {
+		s.rateLimited(w, r, retry)
+		return
+	}
+	deviceID, err := s.ensureDevice(w, r)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if allowed, retry := s.sessionDevice.Allow(deviceID, now); !allowed {
+		s.rateLimited(w, r, retry)
+		return
+	}
 	ctx, cancel := dbCtx(r)
 	defer cancel()
-	node, err := s.pickNode(r, req.NodeID, now)
+	client := rateKey(ip)
+	node, err := s.pickNode(r, req.NodeID, now, client)
 	if err != nil {
 		s.internalError(w, r, err)
 		return
@@ -107,6 +108,7 @@ func (s *Server) handleCreateSession(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
+	s.reservations.add(client, sessionID, now)
 	signed, err := s.signer.Sign(token.Claims{Sid: sessionID, Nid: node.ID, Cip: netclass.ClientPrefix(ip), Net: class.NetLabel, Mode: req.Mode, Prm: s.params}, now)
 	if err != nil {
 		s.internalError(w, r, err)
