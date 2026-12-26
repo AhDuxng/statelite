@@ -198,6 +198,8 @@ export function DashboardPanel({ initialWindow, initialMetric }: { initialWindow
             median: t('monitorMedian'),
             loss: t('monitorLoss'),
             count: t('monitorCount'),
+            outages: t('monitorOutages'),
+            longest: t('monitorLongest'),
             chart: t('monitorAria'),
             noteLabel: t('howMeasured'),
             note: t('monitorNote'),

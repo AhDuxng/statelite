@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { PointCollection, PointProps } from '@/lib/snapshot';
 import {
   latestSessions,
+  outageSummary,
   parseTrendMetric,
   parseWindow,
   pingSummary,
   sessionsIn,
   sessionsPerNode,
   summarize,
+  type PingSample,
 } from '@/features/dashboard/lib/dashboardStats';
 
 function collection(points: Partial<PointProps>[]): PointCollection {
@@ -100,5 +102,31 @@ describe('pingSummary', () => {
     expect(pingSummary([60, null, 70, 50])).toEqual({ last: 50, min: 50, median: 60, lossPct: 25, count: 4 });
     expect(pingSummary([null])).toEqual({ last: null, min: null, median: null, lossPct: 100, count: 1 });
     expect(pingSummary([])).toEqual({ last: null, min: null, median: null, lossPct: null, count: 0 });
+  });
+});
+
+describe('outageSummary', () => {
+  const second = 1000;
+  const probes = (rtts: (number | null)[], resumedAt: number[] = []): PingSample[] =>
+    rtts.map((rtt, index) => ({ sentAt: index * second, rtt, resumed: resumedAt.includes(index) }));
+
+  it('reports nothing when every probe is answered', () => {
+    expect(outageSummary(probes([60, 62, 61]), second)).toEqual({ count: 0, longestMs: null });
+    expect(outageSummary([], second)).toEqual({ count: 0, longestMs: null });
+  });
+
+  it('measures a run from its first unanswered probe to the next answered one', () => {
+    expect(outageSummary(probes([60, null, null, null, 61, null, 62]), second)).toEqual({ count: 2, longestMs: 3000 });
+  });
+
+  it('counts a run that is still open as one interval per probe', () => {
+    expect(outageSummary(probes([60, null, null]), second)).toEqual({ count: 1, longestMs: 2000 });
+  });
+
+  it('does not join runs across a pause in probing', () => {
+    const samples = probes([60, null, null, null, 61], [3]);
+    samples[3]!.sentAt = 60 * second;
+    samples[4]!.sentAt = 61 * second;
+    expect(outageSummary(samples, second)).toEqual({ count: 2, longestMs: 2000 });
   });
 });

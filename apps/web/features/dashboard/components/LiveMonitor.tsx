@@ -9,6 +9,8 @@ export interface LiveMonitorRefs {
   medianRef: RefObject<HTMLElement | null>;
   lossRef: RefObject<HTMLElement | null>;
   countRef: RefObject<HTMLElement | null>;
+  outagesRef: RefObject<HTMLElement | null>;
+  longestRef: RefObject<HTMLElement | null>;
 }
 
 interface LiveMonitorProps {
@@ -21,6 +23,8 @@ interface LiveMonitorProps {
     median: string;
     loss: string;
     count: string;
+    outages: string;
+    longest: string;
     chart: string;
     noteLabel: string;
     note: string;
@@ -42,6 +46,8 @@ export function LiveMonitor({ labels, refs, running, available, emptyText, spark
     { label: labels.median, ref: refs.medianRef },
     { label: labels.loss, ref: refs.lossRef },
     { label: labels.count, ref: refs.countRef },
+    { label: labels.outages, ref: refs.outagesRef },
+    { label: labels.longest, ref: refs.longestRef },
   ];
   if (!available) {
     return (
@@ -82,7 +88,7 @@ export function LiveMonitor({ labels, refs, running, available, emptyText, spark
         >
           <path ref={refs.sparkRef} fill="none" stroke="#39ACB6" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
         </svg>
-        <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line pt-4 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+        <dl className="m-0 grid grid-cols-3 gap-x-4 gap-y-3 border-t border-line pt-4 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
           {stats.map((stat) => (
             <div key={stat.label} className="flex flex-col gap-0.5">
               <dt className="text-[13px] text-text3">{stat.label}</dt>

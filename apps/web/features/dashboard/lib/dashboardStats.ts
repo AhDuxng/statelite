@@ -105,3 +105,32 @@ export function pingSummary(samples: (number | null)[]): PingSummary {
     count: samples.length,
   };
 }
+
+export interface PingSample {
+  sentAt: number;
+  rtt: number | null;
+  resumed: boolean;
+}
+
+export interface OutageSummary {
+  count: number;
+  longestMs: number | null;
+}
+
+export function outageSummary(samples: PingSample[], intervalMs: number): OutageSummary {
+  const runs: number[] = [];
+  let startedAt: number | null = null;
+  let lastFailedAt = 0;
+  for (const sample of samples) {
+    if (startedAt !== null && (sample.resumed || sample.rtt !== null)) {
+      runs.push((sample.resumed ? lastFailedAt + intervalMs : sample.sentAt) - startedAt);
+      startedAt = null;
+    }
+    if (sample.rtt === null) {
+      startedAt ??= sample.sentAt;
+      lastFailedAt = sample.sentAt;
+    }
+  }
+  if (startedAt !== null) runs.push(lastFailedAt + intervalMs - startedAt);
+  return { count: runs.length, longestMs: runs.length > 0 ? Math.max(...runs) : null };
+}
