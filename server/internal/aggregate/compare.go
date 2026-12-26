@@ -40,15 +40,6 @@ type CompareResult struct {
 
 const CompareWindowDays = 30
 
-// CompareSince is the oldest session Compare reads: the start of the 30-day window or of the calendar month, whichever is earlier.
-func CompareSince(now time.Time, loc *time.Location) time.Time {
-	start, _ := monthBounds(now, loc)
-	if w := now.AddDate(0, 0, -CompareWindowDays); w.Before(start) {
-		return w
-	}
-	return start
-}
-
 func monthBounds(t time.Time, loc *time.Location) (time.Time, time.Time) {
 	local := t.In(loc)
 	start := time.Date(local.Year(), local.Month(), 1, 0, 0, 0, 0, loc)

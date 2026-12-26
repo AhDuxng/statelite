@@ -65,6 +65,7 @@ type Server struct {
 	sessionDevice  *ratelimit.Limiter
 	sessionIP      *ratelimit.Limiter
 	connectionIP   *ratelimit.Limiter
+	chartsIP       *ratelimit.Limiter
 	csvDevice      *ratelimit.Limiter
 	csvIP          *ratelimit.Limiter
 	threadAccount  *ratelimit.Limiter
@@ -73,9 +74,10 @@ type Server struct {
 
 	reservations reservations
 
-	compareMu    sync.Mutex
-	compareRows  []store.StatRow
-	compareUntil time.Time
+	statMu    sync.Mutex
+	statCache []store.StatRow
+	statUntil time.Time
+	probes    probeCache
 }
 
 func NewServer(cfg Config, st *store.Store, signer *token.Signer, params protocol.Params, thresholds *interpret.Thresholds, riverClient *river.Client[pgxTx], logger *slog.Logger) *Server {
@@ -88,6 +90,7 @@ func NewServer(cfg Config, st *store.Store, signer *token.Signer, params protoco
 		sessionDevice:  ratelimit.New(cfg.RateDevicePerHour, time.Hour),
 		sessionIP:      ratelimit.New(cfg.RateIPPerHour, time.Hour),
 		connectionIP:   ratelimit.New(30, time.Minute),
+		chartsIP:       ratelimit.New(120, time.Minute),
 		csvDevice:      ratelimit.New(30, time.Hour),
 		csvIP:          ratelimit.New(60, time.Hour),
 		threadAccount:  ratelimit.New(10, 24*time.Hour),
@@ -153,6 +156,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/methodology", s.handleMethodology)
 	mux.HandleFunc("GET /v1/reports", s.handleReports)
 	mux.HandleFunc("GET /v1/reports/{period}", s.handleReport)
+	mux.HandleFunc("GET /v1/charts", s.handleCharts)
+	mux.HandleFunc("GET /v1/charts/areas", s.handleChartAreas)
 	mux.HandleFunc("GET /v1/network", s.handleNetwork)
 	mux.HandleFunc("GET /v1/starlink-metrics", s.handleStarlinkMetrics)
 

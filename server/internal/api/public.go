@@ -93,19 +93,19 @@ func (s *Server) handleInsights(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) statRows(r *http.Request) ([]store.StatRow, error) {
-	s.compareMu.Lock()
-	defer s.compareMu.Unlock()
+	s.statMu.Lock()
+	defer s.statMu.Unlock()
 	now := time.Now()
-	if now.Before(s.compareUntil) {
-		return s.compareRows, nil
+	if now.Before(s.statUntil) {
+		return s.statCache, nil
 	}
 	ctx, cancel := dbCtx(r)
 	defer cancel()
-	rows, err := s.store.StatRows(ctx, aggregate.CompareSince(now, s.location))
+	rows, err := s.store.StatRows(ctx, now.AddDate(0, 0, -aggregate.MaxWindowDays))
 	if err != nil {
 		return nil, err
 	}
-	s.compareRows, s.compareUntil = rows, now.Add(5*time.Minute)
+	s.statCache, s.statUntil = rows, now.Add(5*time.Minute)
 	return rows, nil
 }
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from '@/i18n/navigation';
 import { DownloadIcon } from '@/components/ui/icons';
-import { outlineButton, pageContainer, primaryButton, quietButton } from '@/components/ui/buttonStyles';
+import { linkButton, outlineButton, pageContainer, primaryButton, quietButton } from '@/components/ui/buttonStyles';
 
 interface HistoryViewProps {
   labels: {
@@ -9,6 +9,7 @@ interface HistoryViewProps {
     csv: string;
     csvNote: string;
     trend: string;
+    charts: string;
     deleteAll: string;
     empty: string;
     startFirst: string;
@@ -58,7 +59,12 @@ export function HistoryView(props: HistoryViewProps) {
         <>
           {props.trend ? (
             <section className="flex flex-col gap-3">
-              <h2 className="m-0 text-[20px] font-medium text-deep">{labels.trend}</h2>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1">
+                <h2 className="m-0 text-[20px] font-medium text-deep">{labels.trend}</h2>
+                <Link href="/charts?s=me" className={linkButton}>
+                  {labels.charts}
+                </Link>
+              </div>
               {props.trend}
             </section>
           ) : null}

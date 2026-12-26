@@ -226,6 +226,34 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Report" }
         "404": { $ref: "#/components/responses/Error" }
+  /v1/charts:
+    get:
+      operationId: getCharts
+      description: |
+        Statistics behind the charts page (F49, docs/09-data-quality-stats.md section 6). One call answers every chart type for the
+        chosen scope, metric and period. Only complete tests count (gates 1 and 2); scope `me` needs only the device cookie.
+      parameters:
+        - { name: scope, in: query, required: true, description: "`me`, a country code (VN) or a province code (01)", schema: { type: string, pattern: "^(me|[A-Z]{2}|[0-9]{2})$" } }
+        - { name: metric, in: query, required: true, schema: { $ref: "#/components/schemas/ChartMetric" } }
+        - { name: period, in: query, required: false, schema: { type: string, enum: [7d, 30d, all], default: all } }
+      responses:
+        "200":
+          description: Chart data
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Charts" }
+        "400": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /v1/charts/areas:
+    get:
+      operationId: listChartAreas
+      responses:
+        "200":
+          description: Every province of Vietnam, and Vietnam plus each other country that has tests, with how much data each one has
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChartAreaList" }
+        "429": { $ref: "#/components/responses/Error" }
   /v1/network:
     get:
       operationId: getNetwork
@@ -925,6 +953,143 @@ components:
               dlMbps: { type: [number, "null"] }
               ulMbps: { type: [number, "null"] }
               rttMs: { type: [number, "null"] }
+    ChartMetric:
+      type: string
+      enum: [dl, ul, rtt, rttDl, jitter]
+    ChartArea:
+      type: object
+      required: [code, nameVi, nameEn, nDevices, nSessions]
+      properties:
+        code: { type: string }
+        nameVi: { type: string }
+        nameEn: { type: string }
+        nDevices: { type: integer }
+        nSessions: { type: integer }
+    ChartAreaList:
+      type: object
+      required: [provinces, countries]
+      properties:
+        provinces: { type: array, items: { $ref: "#/components/schemas/ChartArea" } }
+        countries: { type: array, items: { $ref: "#/components/schemas/ChartArea" } }
+    ChartDistribution:
+      type: object
+      description: "With several devices every device weighs the same, however many tests it ran (weighted empirical distribution, quantiles of type 2); with one device plain R-7 quantiles"
+      required: [n, median, q1, q3, p10, p90, min, max, medianLo, medianHi, edges, shares, counts, openEnded, cdf]
+      properties:
+        n: { type: integer }
+        median: { type: number }
+        q1: { type: number }
+        q3: { type: number }
+        p10: { type: number }
+        p90: { type: number }
+        min: { type: number }
+        max: { type: number }
+        medianLo: { type: [number, "null"], description: "95% confidence interval of the median from order statistics (binomial); only for one device" }
+        medianHi: { type: [number, "null"] }
+        edges: { type: array, items: { type: number }, description: Histogram bin edges, one more than shares }
+        shares: { type: array, items: { type: number }, description: Percent of the weight in each bin }
+        counts: { type: array, items: { type: integer }, description: Values in each bin }
+        openEnded: { type: boolean, description: The last bin also holds every value beyond its upper edge }
+        cdf:
+          type: array
+          items:
+            type: object
+            required: [value, share]
+            properties:
+              value: { type: number }
+              share: { type: number, description: Percent of the weight at or below value }
+    ChartSpread:
+      type: object
+      description: "Tukey box of one group of tests, every device weighing the same: whiskers reach the furthest value within 1.5 times the interquartile range"
+      required: [nSessions, q1, median, q3, low, high, outliers, values]
+      properties:
+        nSessions: { type: integer }
+        q1: { type: number }
+        median: { type: number }
+        q3: { type: number }
+        low: { type: number }
+        high: { type: number }
+        outliers: { type: array, items: { type: number } }
+        values: { type: array, items: { type: number }, description: "Every value when there are fewer than 5, too few for a box; otherwise empty" }
+    ChartBox:
+      allOf:
+        - $ref: "#/components/schemas/ChartSpread"
+        - type: object
+          required: [code, nameVi, nameEn, nDevices]
+          properties:
+            code: { type: string, description: "`me`, a country code or a province code" }
+            nameVi: { type: [string, "null"] }
+            nameEn: { type: [string, "null"] }
+            nDevices: { type: integer }
+    ChartHour:
+      allOf:
+        - $ref: "#/components/schemas/ChartSpread"
+        - type: object
+          required: [hour]
+          properties:
+            hour: { type: integer }
+    ChartSlot:
+      allOf:
+        - $ref: "#/components/schemas/ChartSpread"
+        - type: object
+          required: [at]
+          properties:
+            at: { type: string, format: date, description: First day of the slot (Vietnam time) }
+    Charts:
+      type: object
+      required: [scope, metric, period, minTests, minDevices, nDevices, nSessions, nSessionsAll, distribution, reference, timelineUnit, timeline, tests, hours, boxes, lastTest]
+      properties:
+        scope: { type: string }
+        nameVi: { type: [string, "null"] }
+        nameEn: { type: [string, "null"] }
+        metric: { $ref: "#/components/schemas/ChartMetric" }
+        period: { type: string, enum: [7d, 30d, all] }
+        minTests: { type: integer, description: "Tests from which a distribution says something: the smallest number that gives the median a 95% interval" }
+        minDevices: { type: integer, description: "Below this many devices the median of an area says little about it: too few for a confidence interval (docs/09 section 2)" }
+        nDevices: { type: integer }
+        nSessions: { type: integer, description: Tests with this metric in the period }
+        nSessionsAll: { type: integer, description: Same without the period limit }
+        testDataMb: { type: [number, "null"], description: Median data one test used }
+        distribution:
+          oneOf: [{ $ref: "#/components/schemas/ChartDistribution" }, { type: "null" }]
+          description: null without data. Under minTests it is drawn for an area with its test count; the page asks a device for more tests first
+        reference:
+          description: "The country a province or a device belongs to, to compare with; null for a country"
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [code, nameVi, nameEn, distribution]
+              properties:
+                code: { type: string }
+                nameVi: { type: string }
+                nameEn: { type: string }
+                distribution: { $ref: "#/components/schemas/ChartDistribution" }
+        timelineUnit: { type: string, enum: [day, week, month], description: "Length of one slot of `timeline`: the shortest that needs at most 31 slots. Weeks start on Monday" }
+        timeline:
+          type: array
+          items: { $ref: "#/components/schemas/ChartSlot" }
+          description: "Only for an area: its tests by day, week or month (Vietnam time), slots without data left out"
+        tests:
+          type: array
+          description: "Only for scope `me`: every test, oldest first"
+          items:
+            type: object
+            required: [at, value]
+            properties:
+              at: { type: string, format: date-time }
+              value: { type: number }
+        hours: { type: array, items: { $ref: "#/components/schemas/ChartHour" }, description: "By hour of day (Vietnam time), hours without data left out" }
+        boxes: { type: array, items: { $ref: "#/components/schemas/ChartBox" }, description: "The groups to compare that have data. `me`: the device, its province and its country; a province: every province and Vietnam; a country: that country alone" }
+        lastTest:
+          description: "Only for scope `me` with metric rtt or rttDl: every UDP probe of the latest test"
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [shareId, createdAt, distribution]
+              properties:
+                shareId: { type: string }
+                createdAt: { type: string, format: date-time }
+                distribution: { $ref: "#/components/schemas/ChartDistribution" }
     NetworkPrefix:
       type: object
       required: [prefix, family, baseline]

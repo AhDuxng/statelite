@@ -13,6 +13,7 @@ export function useDeleteSession() {
     },
     onSuccess: (_, sessionId) => {
       forgetLastResult(sessionId);
+      void queryClient.invalidateQueries({ queryKey: ['charts'] });
       return queryClient.invalidateQueries({ queryKey: ['history'] });
     },
   });

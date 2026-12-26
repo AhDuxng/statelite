@@ -80,6 +80,7 @@ export function useMeasurement(debug: boolean) {
           writeLastResult({ sessionId: created.sessionId, shareId: created.shareId });
           void queryClient.invalidateQueries({ queryKey: ['history'] });
           void queryClient.invalidateQueries({ queryKey: ['data'] });
+          void queryClient.invalidateQueries({ queryKey: ['charts'] });
           router.push(`/result/${created.shareId}`);
           return;
         }

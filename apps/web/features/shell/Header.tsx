@@ -11,6 +11,7 @@ import { useLastResult } from './hooks/useLastResult';
 const navRoutes = [
   { href: '/', key: 'test' },
   { href: '/dashboard', key: 'dashboard' },
+  { href: '/charts', key: 'charts' },
   { href: '/map', key: 'map' },
   { href: '/reports', key: 'reports' },
   { href: '/network', key: 'network' },

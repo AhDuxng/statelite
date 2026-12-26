@@ -276,6 +276,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/charts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Statistics behind the charts page (F49, docs/09-data-quality-stats.md section 6). One call answers every chart type for the
+         *     chosen scope, metric and period. Only complete tests count (gates 1 and 2); scope `me` needs only the device cookie.
+         */
+        get: operations["getCharts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/charts/areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listChartAreas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/network": {
         parameters: {
             query?: never;
@@ -982,6 +1018,127 @@ export interface components {
                 ulMbps?: number | null;
                 rttMs?: number | null;
             }[];
+        };
+        /** @enum {string} */
+        ChartMetric: "dl" | "ul" | "rtt" | "rttDl" | "jitter";
+        ChartArea: {
+            code: string;
+            nameVi: string;
+            nameEn: string;
+            nDevices: number;
+            nSessions: number;
+        };
+        ChartAreaList: {
+            provinces: components["schemas"]["ChartArea"][];
+            countries: components["schemas"]["ChartArea"][];
+        };
+        /** @description With several devices every device weighs the same, however many tests it ran (weighted empirical distribution, quantiles of type 2); with one device plain R-7 quantiles */
+        ChartDistribution: {
+            n: number;
+            median: number;
+            q1: number;
+            q3: number;
+            p10: number;
+            p90: number;
+            min: number;
+            max: number;
+            /** @description 95% confidence interval of the median from order statistics (binomial); only for one device */
+            medianLo: number | null;
+            medianHi: number | null;
+            /** @description Histogram bin edges */
+            edges: number[];
+            /** @description Percent of the weight in each bin */
+            shares: number[];
+            /** @description Values in each bin */
+            counts: number[];
+            /** @description The last bin also holds every value beyond its upper edge */
+            openEnded: boolean;
+            cdf: {
+                value: number;
+                /** @description Percent of the weight at or below value */
+                share: number;
+            }[];
+        };
+        /** @description Tukey box of one group of tests, every device weighing the same: whiskers reach the furthest value within 1.5 times the interquartile range */
+        ChartSpread: {
+            nSessions: number;
+            q1: number;
+            median: number;
+            q3: number;
+            low: number;
+            high: number;
+            outliers: number[];
+            /** @description Every value when there are fewer than 5, too few for a box; otherwise empty */
+            values: number[];
+        };
+        ChartBox: components["schemas"]["ChartSpread"] & {
+            /** @description `me`, a country code or a province code */
+            code: string;
+            nameVi: string | null;
+            nameEn: string | null;
+            nDevices: number;
+        };
+        ChartHour: components["schemas"]["ChartSpread"] & {
+            hour: number;
+        };
+        ChartSlot: components["schemas"]["ChartSpread"] & {
+            /**
+             * Format: date
+             * @description First day of the slot (Vietnam time)
+             */
+            at: string;
+        };
+        Charts: {
+            scope: string;
+            nameVi?: string | null;
+            nameEn?: string | null;
+            metric: components["schemas"]["ChartMetric"];
+            /** @enum {string} */
+            period: "7d" | "30d" | "all";
+            /** @description Tests from which a distribution says something: the smallest number that gives the median a 95% interval */
+            minTests: number;
+            /** @description Below this many devices the median of an area says little about it: too few for a confidence interval (docs/09 section 2) */
+            minDevices: number;
+            nDevices: number;
+            /** @description Tests with this metric in the period */
+            nSessions: number;
+            /** @description Same without the period limit */
+            nSessionsAll: number;
+            /** @description Median data one test used */
+            testDataMb?: number | null;
+            /** @description null without data. Under minTests it is drawn for an area with its test count; the page asks a device for more tests first */
+            distribution: components["schemas"]["ChartDistribution"] | null;
+            /** @description The country a province or a device belongs to, to compare with; null for a country */
+            reference: null | {
+                code: string;
+                nameVi: string;
+                nameEn: string;
+                distribution: components["schemas"]["ChartDistribution"];
+            };
+            /**
+             * @description Length of one slot of `timeline`: the shortest that needs at most 31 slots. Weeks start on Monday
+             * @enum {string}
+             */
+            timelineUnit: "day" | "week" | "month";
+            /** @description Only for an area: its tests by day, week or month (Vietnam time), slots without data left out */
+            timeline: components["schemas"]["ChartSlot"][];
+            /** @description Only for scope `me`: every test, oldest first */
+            tests: {
+                /** Format: date-time */
+                at: string;
+                value: number;
+            }[];
+            /** @description By hour of day (Vietnam time), hours without data left out */
+            hours: components["schemas"]["ChartHour"][];
+            /** @description The groups to compare that have data. `me`: the device, its province and its country; a province: every province and Vietnam; a country: that country alone */
+            boxes: components["schemas"]["ChartBox"][];
+            /** @description Only for scope `me` with metric rtt or rttDl: every UDP probe of the latest test */
+            lastTest: null | {
+                shareId: string;
+                /** Format: date-time */
+                createdAt: string;
+                distribution: components["schemas"]["ChartDistribution"];
+            };
         };
         NetworkPrefix: {
             /** @description CIDR block as published in the geofeed */
@@ -1762,6 +1919,54 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
+        };
+    };
+    getCharts: {
+        parameters: {
+            query: {
+                /** @description `me`, a country code (VN) or a province code (01) */
+                scope: string;
+                metric: components["schemas"]["ChartMetric"];
+                period?: "7d" | "30d" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chart data */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Charts"];
+                };
+            };
+            400: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    listChartAreas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every province of Vietnam, and Vietnam plus each other country that has tests, with how much data each one has */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartAreaList"];
+                };
+            };
+            429: components["responses"]["Error"];
         };
     };
     getNetwork: {

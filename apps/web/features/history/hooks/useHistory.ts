@@ -26,6 +26,7 @@ export function useDeleteAll() {
     },
     onSuccess: () => {
       forgetLastResult();
+      void queryClient.invalidateQueries({ queryKey: ['charts'] });
       return queryClient.invalidateQueries({ queryKey: ['history'] });
     },
   });

@@ -10,6 +10,8 @@ import (
 )
 
 type StatRow struct {
+	SessionID       string
+	ShareID         string
 	DeviceID        string
 	NetLabel        string
 	ProvinceCode    *string
@@ -23,21 +25,31 @@ type StatRow struct {
 	RttIdleMs       *float64
 	RttDlMs         *float64
 	JitterMs        *float64
+	DataUsedMb      *float64
 }
 
-// StatRows returns sessions that pass gates 1 and 2 of docs/09 §1 (Starlink, full test,
-// no tab_hidden / client_cpu_bound). Test sessions never appear here.
-func (s *Store) StatRows(ctx context.Context, since time.Time) ([]StatRow, error) {
-	rows, err := s.pool.Query(ctx, `
-		SELECT s.device_id, s.net_label::text, s.province_code, s.country_code, s.geofeed_country, s.node_id,
+// statQuery keeps gate 2 of docs/09 §1: complete tests without tab_hidden or client_cpu_bound.
+const statQuery = `
+		SELECT s.id, s.share_id, s.device_id, s.net_label::text, s.province_code, s.country_code, s.geofeed_country, s.node_id,
 			coalesce(s.purchase_channel, d.purchase_channel), s.created_at,
-			r.dl_mbps_steady, r.ul_mbps_steady, r.rtt_idle_p50, r.rtt_dl_p50, r.jitter_ms
+			r.dl_mbps_steady, r.ul_mbps_steady, r.rtt_idle_p50, r.rtt_dl_p50, r.jitter_ms, r.data_used_mb
 		FROM session s
 		JOIN session_result r ON r.session_id = s.id
 		JOIN device d ON d.id = s.device_id
-		WHERE s.status = 'computed' AND s.net_label IN ('starlink_vn', 'starlink_roaming')
-			AND r.is_full_test AND NOT (r.flags && ARRAY['tab_hidden', 'client_cpu_bound'])
-			AND s.created_at >= $1`, since)
+		WHERE s.status = 'computed' AND r.is_full_test AND NOT (r.flags && ARRAY['tab_hidden', 'client_cpu_bound'])`
+
+// StatRows returns the sessions of everyone that also pass gate 1 (Starlink). Test sessions never appear here.
+func (s *Store) StatRows(ctx context.Context, since time.Time) ([]StatRow, error) {
+	return s.statRows(ctx, statQuery+` AND s.net_label IN ('starlink_vn', 'starlink_roaming') AND s.created_at >= $1`, since)
+}
+
+// DeviceStatRows returns the sessions of one device, oldest first, for its owner to look at. It skips gate 1.
+func (s *Store) DeviceStatRows(ctx context.Context, deviceID string) ([]StatRow, error) {
+	return s.statRows(ctx, statQuery+` AND s.device_id = $1 ORDER BY s.created_at`, deviceID)
+}
+
+func (s *Store) statRows(ctx context.Context, query string, arg any) ([]StatRow, error) {
+	rows, err := s.pool.Query(ctx, query, arg)
 	if err != nil {
 		return nil, err
 	}
@@ -45,8 +57,8 @@ func (s *Store) StatRows(ctx context.Context, since time.Time) ([]StatRow, error
 	var out []StatRow
 	for rows.Next() {
 		var r StatRow
-		if err := rows.Scan(&r.DeviceID, &r.NetLabel, &r.ProvinceCode, &r.CountryCode, &r.GeofeedCountry, &r.NodeID,
-			&r.PurchaseChannel, &r.CreatedAt, &r.DlMbps, &r.UlMbps, &r.RttIdleMs, &r.RttDlMs, &r.JitterMs); err != nil {
+		if err := rows.Scan(&r.SessionID, &r.ShareID, &r.DeviceID, &r.NetLabel, &r.ProvinceCode, &r.CountryCode, &r.GeofeedCountry, &r.NodeID,
+			&r.PurchaseChannel, &r.CreatedAt, &r.DlMbps, &r.UlMbps, &r.RttIdleMs, &r.RttDlMs, &r.JitterMs, &r.DataUsedMb); err != nil {
 			return nil, err
 		}
 		out = append(out, r)
@@ -278,7 +290,15 @@ func (s *Store) MergeIslands(ctx context.Context, provinceCode string, west, sou
 }
 
 func (s *Store) Provinces(ctx context.Context) (map[string][2]string, error) {
-	rows, err := s.pool.Query(ctx, `SELECT code, name_vi, name_en FROM province`)
+	return s.names(ctx, `SELECT code, name_vi, name_en FROM province`)
+}
+
+func (s *Store) Countries(ctx context.Context) (map[string][2]string, error) {
+	return s.names(ctx, `SELECT iso2, name_vi, name_en FROM country`)
+}
+
+func (s *Store) names(ctx context.Context, query string) (map[string][2]string, error) {
+	rows, err := s.pool.Query(ctx, query)
 	if err != nil {
 		return nil, err
 	}

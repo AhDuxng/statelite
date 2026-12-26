@@ -65,6 +65,11 @@ export function formatDayMonth(iso: string, locale: string): string {
   }).format(new Date(iso));
 }
 
+// vi-VN writes "tháng 12, 2025"; both languages use the short 12/2025.
+export function formatMonthYear(iso: string): string {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', month: '2-digit', year: 'numeric' }).format(new Date(iso));
+}
+
 export function formatTime(iso: string, locale: string): string {
   return new Intl.DateTimeFormat(locale === 'vi' ? 'vi-VN' : 'en-GB', {
     timeZone: 'Asia/Ho_Chi_Minh',

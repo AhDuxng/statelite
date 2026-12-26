@@ -77,6 +77,7 @@ export function HistoryPanel() {
         csv: t('csv'),
         csvNote: t('csvNote'),
         trend: t('trend'),
+        charts: t('charts'),
         deleteAll: t('deleteAll'),
         empty: t('empty'),
         startFirst: t('startFirst'),

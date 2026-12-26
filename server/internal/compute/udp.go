@@ -1,6 +1,8 @@
 package compute
 
 import (
+	"math"
+
 	"github.com/statelite/statelite/server/internal/protocol"
 	"github.com/statelite/statelite/server/internal/stats"
 )
@@ -16,8 +18,7 @@ func udpMetrics(r *Result, sp *protocol.Spool) {
 	if len(sp.UDPProbes) == 0 {
 		return
 	}
-	tmaxUs := int64(sp.Header.Prm.UDPTimeoutMs) * 1000
-	back := func(p protocol.UDPProbeRecord) bool { return p.TRecv != nil && *p.TRecv-p.TSent <= tmaxUs }
+	back := returnedInTime(sp)
 	r.LossIdlePct = phaseLoss(sp.UDPProbes, protocol.PhaseIdle, back)
 	r.LossDlPct = phaseLoss(sp.UDPProbes, protocol.PhaseDownload, back)
 	r.LossUlPct = phaseLoss(sp.UDPProbes, protocol.PhaseUpload, back)
@@ -26,15 +27,32 @@ func udpMetrics(r *Result, sp *protocol.Spool) {
 			r.LossDownPct, r.LossUpPct = directionalLoss(sp.UDPProbes, has)
 		}
 	}
-	var rtts []float64
-	for _, p := range sp.UDPProbes {
-		if p.Phase == protocol.PhaseIdle && back(p) {
-			rtts = append(rtts, float64(*p.TRecv-p.TSent)/1000)
-		}
-	}
+	rtts := UDPRtts(sp, protocol.PhaseIdle)
 	if len(rtts) >= minPdvSamples {
 		r.PdvMs = finite(rfc5481PDV(rtts))
 	}
+}
+
+func returnedInTime(sp *protocol.Spool) func(protocol.UDPProbeRecord) bool {
+	tmaxUs := int64(sp.Header.Prm.UDPTimeoutMs) * 1000
+	return func(p protocol.UDPProbeRecord) bool { return p.TRecv != nil && *p.TRecv-p.TSent <= tmaxUs }
+}
+
+// UDPRtts lists the round trips of the UDP probes sent in one phase. The load phases skip steadySkipMs like the other
+// loaded figures, so the queue has built up.
+func UDPRtts(sp *protocol.Spool, phase string) []float64 {
+	back := returnedInTime(sp)
+	from := int64(math.MinInt64)
+	if phase != protocol.PhaseIdle {
+		from = phaseWindows(sp)[phase].start + int64(sp.Header.Prm.SteadySkipMs)*1000
+	}
+	var rtts []float64
+	for _, p := range sp.UDPProbes {
+		if p.Phase == phase && p.TSent >= from && back(p) {
+			rtts = append(rtts, float64(*p.TRecv-p.TSent)/1000)
+		}
+	}
+	return rtts
 }
 
 func phaseLoss(probes []protocol.UDPProbeRecord, phase string, back func(protocol.UDPProbeRecord) bool) *float64 {

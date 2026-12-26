@@ -35,6 +35,7 @@ export default async function GuidePage({ params }: { params: Promise<{ locale: 
       ]}
       links={[
         { href: '/history', label: nav('history'), text: t('goHistory') },
+        { href: '/charts', label: nav('charts'), text: t('goCharts') },
         { href: '/map', label: nav('map'), text: t('goMap') },
         { href: '/reports', label: nav('reports'), text: t('goReports') },
         { href: '/discussions', label: nav('discussions'), text: t('goDiscussions') },

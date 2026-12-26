@@ -21,7 +21,7 @@ const (
 	CountryVN         = "VN"
 )
 
-var Windows = []int{30, 90, 730}
+var Windows = []int{30, 90, MaxWindowDays}
 
 type Metric struct {
 	Name  string
@@ -73,13 +73,18 @@ func scopeCodes(r store.StatRow) []string {
 	return []string{country}
 }
 
-func DeviceMedians(rows []store.StatRow, metric Metric) map[string]float64 {
+func deviceValues(rows []store.StatRow, metric Metric) map[string][]float64 {
 	values := map[string][]float64{}
 	for _, r := range rows {
 		if v := metric.Value(r); v != nil && !math.IsNaN(*v) {
 			values[r.DeviceID] = append(values[r.DeviceID], *v)
 		}
 	}
+	return values
+}
+
+func DeviceMedians(rows []store.StatRow, metric Metric) map[string]float64 {
+	values := deviceValues(rows, metric)
 	out := make(map[string]float64, len(values))
 	for d, vs := range values {
 		out[d] = stats.Median(vs)

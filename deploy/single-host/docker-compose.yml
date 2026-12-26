@@ -39,6 +39,7 @@ services:
     environment:
       API_LISTEN: ":8080"
       DB_MAX_CONNS: "10"
+      GOMEMLIMIT: 110MiB
     depends_on: { postgres: { condition: service_healthy } }
     ports: ["127.0.0.1:18080:8080"]
     mem_limit: 128m
