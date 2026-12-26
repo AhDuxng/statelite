@@ -29,6 +29,17 @@ const eastSea: GeoJSON.Polygon = {
 const hiddenLayers = new Set(['background', 'boundaries']);
 const detailBordersFrom = 6;
 
+type SymbolLayer = Extract<LayerSpecification, { type: 'symbol' }>;
+type LabelText = NonNullable<SymbolLayer['layout']>['text-field'];
+
+function nameInOneLanguage(layer: SymbolLayer, lang: string): SymbolLayer {
+  const original = layer.layout?.['text-field'];
+  if (!Array.isArray(original) || !JSON.stringify(original).includes('"name2"')) return layer;
+  const name = ['coalesce', ['get', `name:${lang}`], ['case', ['has', 'script'], ['get', 'name:en'], ['get', 'name']], ''];
+  const text = original[0] === 'step' ? [...original.slice(0, -1), name] : name;
+  return { ...layer, layout: { ...layer.layout, 'text-field': text as LabelText } };
+}
+
 function basemapLayers(lang: string): LayerSpecification[] {
   const flavor = {
     ...namedFlavor('light'),
@@ -62,7 +73,7 @@ function basemapLayers(lang: string): LayerSpecification[] {
       if (layer.type !== 'symbol') return layer;
       const outside = ['!', ['within', eastSea]];
       const filter = layer.filter ? ['all', convertFilter(layer.filter), outside] : outside;
-      return { ...layer, filter: filter as FilterSpecification };
+      return { ...nameInOneLanguage(layer, lang), filter: filter as FilterSpecification };
     });
 }
 

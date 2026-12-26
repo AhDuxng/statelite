@@ -1,3 +1,4 @@
+import { expression } from '@maplibre/maplibre-gl-style-spec';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
 import { baseStyle } from '@/features/map/lib/baseStyle';
@@ -10,6 +11,14 @@ function style(lang: string): StyleSpecification {
 
 function hidesEastSea(layer: LayerSpecification): boolean {
   return JSON.stringify('filter' in layer ? layer.filter : null).includes('"within"');
+}
+
+function cityLabel(lang: string, properties: Record<string, string>): string {
+  const layer = style(lang).layers.find((item) => item.id === 'places_locality');
+  const text = layer?.type === 'symbol' ? layer.layout?.['text-field'] : undefined;
+  const parsed = expression.createExpression(text, 'layers.places_locality.layout.text-field');
+  if (parsed.result !== 'success') throw new Error(parsed.value.map((error) => error.message).join(', '));
+  return String(parsed.value.evaluate({ zoom: 8 }, { type: 'Point', properties }));
 }
 
 describe('baseStyle', () => {
@@ -38,5 +47,16 @@ describe('baseStyle', () => {
   it('labels in the page language', () => {
     expect(JSON.stringify(style('en').layers)).toContain('name:en');
     expect(JSON.stringify(style('vi').layers)).toContain('name:vi');
+  });
+
+  it('draws each name once, never in a script the device may have no font for', () => {
+    const phnomPenh = { name: '\u1797\u17d2\u1793\u17c6\u1796\u17c1\u1789', script: 'Khmer', 'name:en': 'Phnom Penh', 'name:vi': 'Phnôm Pênh' };
+    expect(cityLabel('vi', phnomPenh)).toBe('Phnôm Pênh');
+    expect(cityLabel('en', phnomPenh)).toBe('Phnom Penh');
+    expect(cityLabel('vi', { name: 'Huế', 'name:en': 'Hue' })).toBe('Huế');
+    expect(cityLabel('en', { name: 'Huế', 'name:en': 'Hue' })).toBe('Hue');
+    expect(cityLabel('vi', { name: '\u9ad8\u96c4\u5e02', script: 'Han', 'name:en': 'Kaohsiung' })).toBe('Kaohsiung');
+    expect(cityLabel('vi', { name: '\u1797', script: 'Khmer' })).toBe('');
+    expect(JSON.stringify(style('vi').layers)).not.toContain('"name2"');
   });
 });
