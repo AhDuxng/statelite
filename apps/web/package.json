@@ -31,6 +31,7 @@
     "pmtiles": "^4.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "satellite.js": "6.0.2",
     "server-only": "^0.0.1",
     "uplot": "^1.6.32",
     "zod": "^4.6.7"

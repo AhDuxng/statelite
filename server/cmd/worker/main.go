@@ -31,6 +31,7 @@ type cfg struct {
 	GeofeedURL       string        `env:"GEOFEED_URL" envDefault:"https://geoip.starlinkisp.net/feed.csv"`
 	GeofeedPopsURL   string        `env:"GEOFEED_POPS_URL" envDefault:"https://geoip.starlinkisp.net/pops.csv"`
 	MetricsURL       string        `env:"STARLINK_METRICS_URL"`
+	SatellitesURL    string        `env:"SATELLITE_CATALOG_URL"`
 	CitiesFile       string        `env:"CITIES_FILE"`
 	HealthListen     string        `env:"HEALTH_LISTEN" envDefault:":8081"`
 	Concurrency      int           `env:"WORKER_CONCURRENCY" envDefault:"2"`
@@ -88,6 +89,7 @@ func run(logger *slog.Logger) error {
 		Snapshots:       &jobs.SnapshotWriter{Store: st, Dir: c.PublicDataDir, PointDateOnly: c.PointTime == "date", EngineVersion: version, Cities: cities},
 		Geofeed:         jobs.GeofeedConfig{FeedURL: c.GeofeedURL, PopsURL: c.GeofeedPopsURL, Client: &http.Client{Timeout: 60 * time.Second}},
 		StarlinkMetrics: jobs.SourceConfig{URL: c.MetricsURL, Client: &http.Client{Timeout: 60 * time.Second}},
+		Satellites:      jobs.SourceConfig{URL: c.SatellitesURL, Client: &http.Client{Timeout: 60 * time.Second}},
 		Alerts:          jobs.AlertConfig{WebhookURL: c.AlertWebhookURL, Client: &http.Client{Timeout: 10 * time.Second}},
 	})
 	client, err := river.NewClient[pgx.Tx](riverpgxv5.New(pool), &river.Config{

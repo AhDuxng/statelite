@@ -24,4 +24,5 @@ export const storageKeys = {
   lastEstimateMb: 'sl.lastEstimateMb',
   commentPromptOff: 'sl.commentPromptOff',
   commentPrompted: 'sl.commentPrompted',
+  skyCity: 'sl.skyCity',
 };

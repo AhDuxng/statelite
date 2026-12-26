@@ -2,12 +2,16 @@ package jobs
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/riverqueue/river"
 
 	"github.com/statelite/statelite/server/internal/aggregate"
+	"github.com/statelite/statelite/server/internal/satcatalog"
 	"github.com/statelite/statelite/server/internal/starlinkmetrics"
 )
 
@@ -60,5 +64,50 @@ func (w *StarlinkMetricsWorker) Work(ctx context.Context, _ *river.Job[StarlinkM
 		return err
 	}
 	w.deps.Logger.Info("starlink metrics stored", "publishedAt", file.PublishedAt)
+	return nil
+}
+
+const satelliteCatalogFile = "starlink-satellites.json"
+
+// CelesTrak looks for new elements once every 2 hours, refuses a second download of the same update with a 403
+// and blocks addresses that keep asking. Its guidance is to check the age of the local copy before downloading,
+// so a restart does not fetch again, and one attempt per run means an error waits for the next run.
+const (
+	satelliteCatalogInterval = 12 * time.Hour
+	satelliteCatalogMinAge   = 2 * time.Hour
+)
+
+type SatelliteCatalogArgs struct{}
+
+func (SatelliteCatalogArgs) Kind() string { return "satellite_catalog" }
+
+func (SatelliteCatalogArgs) InsertOpts() river.InsertOpts { return river.InsertOpts{MaxAttempts: 1} }
+
+type SatelliteCatalogWorker struct {
+	river.WorkerDefaults[SatelliteCatalogArgs]
+	deps Deps
+}
+
+func (w *SatelliteCatalogWorker) Work(ctx context.Context, _ *river.Job[SatelliteCatalogArgs]) error {
+	src := w.deps.Satellites
+	if src.URL == "" {
+		return nil
+	}
+	dir := w.deps.Snapshots.Dir
+	if info, err := os.Stat(filepath.Join(dir, satelliteCatalogFile)); err == nil && time.Since(info.ModTime()) < satelliteCatalogMinAge {
+		return nil
+	}
+	elements, err := satcatalog.Fetch(ctx, src.Client, src.URL)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return fmt.Errorf("snapshot dir: %w", err)
+	}
+	catalog := satcatalog.Catalog{FetchedAt: time.Now().UTC(), MinElevationDeg: satcatalog.MinElevationDeg, Elements: elements}
+	if err := w.deps.Snapshots.writeJSON(satelliteCatalogFile, catalog); err != nil {
+		return err
+	}
+	w.deps.Logger.Info("satellite catalog published", "satellites", len(elements.NoradCatID))
 	return nil
 }

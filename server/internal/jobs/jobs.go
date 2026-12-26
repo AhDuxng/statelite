@@ -53,6 +53,7 @@ type Deps struct {
 	Snapshots       *SnapshotWriter
 	Geofeed         GeofeedConfig
 	StarlinkMetrics SourceConfig
+	Satellites      SourceConfig
 	Location        *time.Location
 	Alerts          AlertConfig
 }
@@ -202,6 +203,7 @@ func Register(workers *river.Workers, deps Deps) {
 	river.AddWorker(workers, &ExpireSessionsWorker{deps: deps})
 	river.AddWorker(workers, &MonitorWorker{deps: deps})
 	river.AddWorker(workers, &StarlinkMetricsWorker{deps: deps})
+	river.AddWorker(workers, &SatelliteCatalogWorker{deps: deps})
 }
 
 func PeriodicJobs(snapshotInterval time.Duration) []*river.PeriodicJob {
@@ -211,5 +213,6 @@ func PeriodicJobs(snapshotInterval time.Duration) []*river.PeriodicJob {
 		river.NewPeriodicJob(river.PeriodicInterval(time.Hour), func() (river.JobArgs, *river.InsertOpts) { return ExpireSessionsArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(time.Minute), func() (river.JobArgs, *river.InsertOpts) { return MonitorArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour), func() (river.JobArgs, *river.InsertOpts) { return StarlinkMetricsArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
+		river.NewPeriodicJob(river.PeriodicInterval(satelliteCatalogInterval), func() (river.JobArgs, *river.InsertOpts) { return SatelliteCatalogArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 	}
 }

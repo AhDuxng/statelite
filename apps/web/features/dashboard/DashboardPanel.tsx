@@ -19,6 +19,7 @@ import { ServerList } from './components/ServerList';
 import { TrendPanel } from './components/TrendPanel';
 import { useDashboardData } from './hooks/useDashboardData';
 import { pingSparkHeight, pingSparkWidth, useLivePing } from './hooks/useLivePing';
+import { SkySatellites } from './SkySatellites';
 import {
   dashboardWindows,
   latestSessions,
@@ -304,6 +305,7 @@ export function DashboardPanel({ initialWindow, initialMetric }: { initialWindow
               monitored: canMeasure === true && node.id === monitored?.id,
             }))}
           />
+          <SkySatellites />
         </div>
       </div>
       <div className="flex flex-col gap-2 text-[13px] text-muted">
