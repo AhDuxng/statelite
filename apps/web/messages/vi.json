@@ -129,7 +129,8 @@
     "liveTilesAria": "Số liệu trực tiếp",
     "liveJitter": "Dao động (tạm tính)",
     "liveLoss": "Mất gói (tạm tính)",
-    "guideLink": "Lần đầu đo? Xem hướng dẫn"
+    "guideLink": "Lần đầu đo? Xem hướng dẫn",
+    "notAllowed": "Bạn đã dùng hết lượt đo tự động. Vui lòng gửi yêu cầu mới."
   },
   "consent": {
     "h1": "Trước khi đo",
@@ -604,13 +605,13 @@
   },
   "privacy": {
     "h1": "Quyền riêng tư",
-    "lead": "Đo không cần tài khoản. Statelite chỉ thu dữ liệu cần cho việc đo, và email Google nếu bạn đăng nhập để bình luận.",
+    "lead": "Đo không cần tài khoản. Statelite chỉ thu dữ liệu cần cho việc đo, và email Google nếu bạn đăng nhập để bình luận hoặc xin đo tự động.",
     "collectH": "Dữ liệu được thu",
     "collect1": "Một mã ngẫu nhiên cho thiết bị (cookie), không gắn với danh tính của bạn.",
     "collect2": "Kết quả đo do máy chủ ghi: lượng dữ liệu, độ trễ và thông số kết nối (TCP).",
     "collect3": "Toạ độ thiết bị đo nếu bạn cho quyền vị trí, kèm sai số và nguồn vị trí; loại kết nối; nơi mua Starlink nếu bạn chọn.",
     "collect4": "Trình duyệt, phiên bản chính, hệ điều hành và số nhân CPU.",
-    "collect5": "Chỉ khi bạn đăng nhập: email và mã tài khoản Google gửi sang, bài viết, trả lời và báo vi phạm của bạn. Google biết bạn đăng nhập vào Statelite; Statelite không nhận mật khẩu hay dữ liệu nào khác từ Google.",
+    "collect5": "Chỉ khi bạn đăng nhập: email và mã tài khoản Google gửi sang, bài viết, trả lời, báo vi phạm và yêu cầu đo tự động của bạn. Yêu cầu đo chỉ người quản trị xem được. Google biết bạn đăng nhập vào Statelite; Statelite không nhận mật khẩu hay dữ liệu nào khác từ Google.",
     "notCollectH": "Không thu",
     "notCollect": "Tên, số điện thoại, mật khẩu, địa chỉ IP đầy đủ, mã chảo, số serial, ảnh chụp màn hình, địa chỉ MAC. Email chỉ thu khi bạn đăng nhập bằng Google.",
     "publishH": "Công bố",
@@ -618,7 +619,7 @@
     "rightsH": "Quyền của bạn",
     "rights": "Xem, tải CSV và xoá từng lần đo hoặc toàn bộ ở trang Lịch sử; điểm đo biến khỏi bản đồ trong 15 phút. Xoá lần đo thì bài bình luận gắn với nó cũng bị xoá. Bạn sửa, xoá được bài và trả lời của mình, và xoá tài khoản bất cứ lúc nào. Bài còn lại sẽ hiện \"Tài khoản đã xoá\"; muốn bỏ hẳn thì xoá bài trước. Nếu mất cookie, hãy liên hệ và gửi kèm mã lần đo để yêu cầu xoá.",
     "retentionH": "Thời gian lưu",
-    "retention": "Dữ liệu đo được giữ 24 tháng cho bản đồ. Lần đo bạn xoá sẽ bị xoá hẳn sau 30 ngày. Tài khoản giữ tới khi bạn xoá."
+    "retention": "Dữ liệu đo được giữ 24 tháng cho bản đồ. Lần đo bạn xoá sẽ bị xoá hẳn sau 30 ngày. Tài khoản và các yêu cầu đo giữ tới khi bạn xoá tài khoản."
   },
   "about": {
     "h1": "Giới thiệu",
@@ -751,7 +752,8 @@
       "google_cancelled": "Bạn đã huỷ đăng nhập Google.",
       "google_conflict": "Email này đã gắn với một tài khoản Google khác.",
       "internal": "Đã có lỗi. Vui lòng thử lại."
-    }
+    },
+    "seriesLead": "Đăng nhập bằng tài khoản Google để gửi yêu cầu đo tự động. Statelite chỉ nhận địa chỉ email từ Google và không bao giờ thấy mật khẩu của bạn."
   },
   "discussions": {
     "metaTitle": "Bình luận về kết quả đo Starlink - Statelite",
@@ -934,7 +936,7 @@
     "emptyAccounts": "Chưa có tài khoản nào.",
     "actionError": "Không thực hiện được thao tác. Tải lại trang rồi thử lại.",
     "active": "Hoạt động",
-    "lead": "Theo dõi hoạt động bình luận và xử lý nội dung bị báo vi phạm.",
+    "lead": "Theo dõi bình luận, xử lý nội dung bị báo vi phạm và duyệt yêu cầu đo tự động.",
     "updated": "Dữ liệu lúc {time}",
     "refresh": "Làm mới",
     "activityTitle": "Hoạt động 14 ngày",
@@ -943,7 +945,22 @@
     "activityLabel": "Biểu đồ cột: số bài và trả lời mới mỗi ngày trong 14 ngày qua",
     "seriesThreads": "Bài mới",
     "seriesComments": "Trả lời mới",
-    "colDate": "Ngày"
+    "colDate": "Ngày",
+    "tabSeries": "Yêu cầu đo",
+    "seriesPending": "Đang chờ",
+    "seriesDecided": "Đã trả lời",
+    "emptySeriesPending": "Không có yêu cầu nào đang chờ. Yêu cầu mới từ trang Biểu đồ sẽ hiện ở đây.",
+    "emptySeriesDecided": "Chưa có yêu cầu nào được trả lời.",
+    "colRequester": "Người gửi",
+    "colSeriesReason": "Mục đích",
+    "seriesStatus": {
+      "pending": "Đang chờ",
+      "approved": "Đã duyệt",
+      "denied": "Từ chối"
+    },
+    "seriesLeft": "còn {count} lần đo",
+    "approve": "Duyệt",
+    "deny": "Từ chối"
   },
   "contact": {
     "h": "Liên hệ",
@@ -1049,6 +1066,23 @@
     "loadFailed": "Không tải được biểu đồ.",
     "haveNone": "Bạn chưa có lần đo nào",
     "have": "Mới có {have}/{need} lần đo",
+    "running": "Đang đo lần {number}/{need}",
+    "cost": "Mất khoảng {minutes} phút và {size} dữ liệu.",
+    "costTime": "Mất khoảng {minutes} phút.",
+    "askWhy": "Biểu đồ cần ít nhất {need} lần đo mới đáng tin. Statelite có thể tự đo hết các lần còn thiếu sau một lần bấm. Đo liên tục rất nặng cho máy chủ nên cần được duyệt trước. {cost}",
+    "signInToAsk": "Đăng nhập Google để xin đo",
+    "reason": "Bạn cần số liệu này để làm gì?",
+    "sendRequest": "Gửi yêu cầu",
+    "requestFailed": "Chưa gửi được yêu cầu. Vui lòng thử lại.",
+    "pending": "Đã gửi yêu cầu lúc {time}. Khi được duyệt, nút đo sẽ hiện ở đây.",
+    "denied": "Yêu cầu trước không được duyệt. Bạn có thể gửi lại và nói rõ hơn mục đích.",
+    "manual": "Không muốn chờ? <link>Đo từng lần</link>, kết quả vẫn được tính vào biểu đồ.",
+    "measureMore": "Đo thêm {count, plural, other {# lần}}",
+    "keepOpen": "Giữ trang này mở cho đến khi đo xong.",
+    "waitLimit": "Bạn đã đo hết lượt của giờ này. Statelite sẽ tự đo tiếp lúc {time}.",
+    "waitBusy": "Máy chủ đo đang bận. Statelite sẽ tự đo tiếp lúc {time}.",
+    "notStarlink": "Thiết bị này không dùng mạng Starlink nên chưa đo được.",
+    "notCounted": "Đã dừng vì 3 lần đo liền không ra kết quả. Kiểm tra lại kết nối rồi đo tiếp.",
     "better": "Tốt hơn trung vị",
     "worse": "Kém hơn trung vị",
     "betterMedian": "Trung vị tốt hơn",

@@ -1,7 +1,7 @@
 'use client';
 
 import { useIsFetching, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AdminAccount, AdminReport, AdminStats, Comment, ThreadSummary } from '@statelite/api-client/types';
+import type { AdminAccount, AdminReport, AdminSeriesRequest, AdminStats, Comment, ThreadSummary } from '@statelite/api-client/types';
 import { apiClient, errorCode } from '@/lib/apiClient';
 import { ApiFailure } from '@/features/account/hooks/useAccount';
 
@@ -62,6 +62,17 @@ export function useAdminAccounts(q: string) {
   });
 }
 
+export function useAdminSeries(status: 'pending' | 'decided') {
+  return useQuery({
+    queryKey: [...adminKey, 'series', status],
+    queryFn: async (): Promise<AdminSeriesRequest[]> => {
+      const { data, error } = await apiClient.GET('/v1/admin/series-requests', { params: { query: { status } } });
+      if (!data) throw new ApiFailure(errorCode(error));
+      return data.items;
+    },
+  });
+}
+
 export function useAdminRefresh() {
   const queryClient = useQueryClient();
   const fetching = useIsFetching({ queryKey: adminKey }) > 0;
@@ -81,6 +92,7 @@ export function useAdminAction() {
 
 export const adminCalls = {
   resolveReport: (id: number) => () => apiClient.POST('/v1/admin/abuse-reports/{id}/resolve', { params: { path: { id } } }),
+  decideSeries: (id: number, approve: boolean) => () => apiClient.PATCH('/v1/admin/series-requests/{id}', { params: { path: { id } }, body: { approve } }),
   setAccountBanned: (id: string, banned: boolean) => () => apiClient.PATCH('/v1/admin/accounts/{id}', { params: { path: { id } }, body: { banned } }),
   patchThread: (id: number, body: { hidden?: boolean; locked?: boolean }) => () => apiClient.PATCH('/v1/threads/{id}', { params: { path: { id } }, body }),
   deleteThread: (id: number) => () => apiClient.DELETE('/v1/threads/{id}', { params: { path: { id } } }),

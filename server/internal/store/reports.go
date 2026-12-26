@@ -67,7 +67,7 @@ func (s *Store) ResolveReport(ctx context.Context, id int64) error {
 }
 
 type AdminStats struct {
-	OpenReports                                            int
+	OpenReports, OpenSeriesRequests                        int
 	Threads, ThreadsHidden, ThreadsLocked, ThreadsNew7Days int
 	Comments, CommentsHidden, CommentsNew7Days             int
 	Accounts, AccountsBanned, AccountsNew7Days             int
@@ -95,9 +95,9 @@ WITH t AS (
 		count(*) FILTER (WHERE created_at > now() - interval '7 days') AS recent
 	FROM account
 )
-SELECT (SELECT count(*) FROM content_report WHERE resolved_at IS NULL),
+SELECT (SELECT count(*) FROM content_report WHERE resolved_at IS NULL), (SELECT count(*) FROM series_request WHERE status = 'pending'),
 	t.total, t.hidden, t.locked, t.recent, c.total, c.hidden, c.recent, a.total, a.banned, a.recent
-FROM t, c, a`).Scan(&st.OpenReports, &st.Threads, &st.ThreadsHidden, &st.ThreadsLocked, &st.ThreadsNew7Days,
+FROM t, c, a`).Scan(&st.OpenReports, &st.OpenSeriesRequests, &st.Threads, &st.ThreadsHidden, &st.ThreadsLocked, &st.ThreadsNew7Days,
 		&st.Comments, &st.CommentsHidden, &st.CommentsNew7Days, &st.Accounts, &st.AccountsBanned, &st.AccountsNew7Days)
 	if err != nil {
 		return st, err

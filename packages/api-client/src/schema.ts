@@ -312,6 +312,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSeriesAccess"];
+        put?: never;
+        post: operations["requestSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/network": {
         parameters: {
             query?: never;
@@ -592,6 +608,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/series-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminSeriesRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/series-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["adminDecideSeries"];
+        trace?: never;
+    };
     "/v1/admin/threads": {
         parameters: {
             query?: never;
@@ -728,6 +776,8 @@ export interface components {
             mode: components["schemas"]["TestMode"];
             consentVersion: string;
             engineVersion: string;
+            /** @description One test of an automatic series (F49): needs an approved request, and leaves one free slot on the node */
+            series?: boolean;
             client?: {
                 cpuCores?: number | null;
                 platform?: string | null;
@@ -1018,6 +1068,28 @@ export interface components {
                 ulMbps?: number | null;
                 rttMs?: number | null;
             }[];
+        };
+        SeriesAccess: {
+            /** @enum {string} */
+            access: "signedOut" | "none" | "pending" | "denied" | "approved";
+            testsLeft: number;
+            /** Format: date-time */
+            requestedAt?: string | null;
+        };
+        AdminSeriesRequest: {
+            id: number;
+            email: string;
+            reason: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "denied";
+            testsLeft: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            decidedAt?: string | null;
+        };
+        AdminSeriesList: {
+            items: components["schemas"]["AdminSeriesRequest"][];
         };
         /** @enum {string} */
         ChartMetric: "dl" | "ul" | "rtt" | "rttDl" | "jitter";
@@ -1389,6 +1461,7 @@ export interface components {
         };
         AdminStats: {
             openReports: number;
+            openSeriesRequests: number;
             /** @description The last 14 days in Asia/Ho_Chi_Minh, oldest first, zero-filled */
             daily: {
                 /** Format: date */
@@ -1969,6 +2042,54 @@ export interface operations {
             429: components["responses"]["Error"];
         };
     };
+    getSeriesAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether the signed-in account may run an automatic series of tests (F49) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesAccess"];
+                };
+            };
+        };
+    };
+    requestSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Request stored for an admin to answer */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
     getNetwork: {
         parameters: {
             query?: never;
@@ -2488,6 +2609,56 @@ export interface operations {
                 content?: never;
             };
             403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    adminSeriesRequests: {
+        parameters: {
+            query?: {
+                status?: "pending" | "decided";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requests to run an automatic series, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSeriesList"];
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    adminDecideSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    approve: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Answered */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             404: components["responses"]["Error"];
         };
     };

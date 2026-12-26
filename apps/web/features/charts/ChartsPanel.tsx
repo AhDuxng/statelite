@@ -5,8 +5,8 @@ import { useState } from 'react';
 import type { ChartArea } from '@statelite/api-client/types';
 import { linkButton, pageContainer } from '@/components/ui/buttonStyles';
 import { Segmented } from '@/components/ui/Segmented';
-import { Link } from '@/i18n/navigation';
 import { ChartResult } from './ChartResult';
+import { MeasureMore } from './MeasureMore';
 import { AreaSelect } from './components/AreaSelect';
 import { ChoiceBar } from './components/ChoiceBar';
 import { ChartKindPicker } from './components/ChartKindPicker';
@@ -20,6 +20,7 @@ export function ChartsPanel({ initial }: { initial: ChartState }) {
   const common = useTranslations('common');
   const locale = useLocale();
   const [state, setState] = useState(initial);
+  const [seriesActive, setSeriesActive] = useState(false);
   const areas = useChartAreas().data;
   const charts = useCharts(state.scope, state.metric, state.period);
   const { data } = charts;
@@ -80,13 +81,15 @@ export function ChartsPanel({ initial }: { initial: ChartState }) {
               </button>
             </p>
           ) : null}
-          {own && tooFew && !hiddenByPeriod ? (
-            <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[15px] text-text2">
-              {own.nSessions === 0 ? t('haveNone') : t('have', { have: own.nSessions, need: own.minTests })}
-              <Link href="/" className={linkButton}>
-                {t('emptyCta')}
-              </Link>
-            </p>
+          {seriesActive || (own && tooFew && !hiddenByPeriod) ? (
+            <MeasureMore
+              have={own?.nSessions ?? 0}
+              need={data?.minTests ?? 0}
+              testDataMb={own?.testDataMb ?? null}
+              metric={state.metric}
+              period={state.period}
+              onActiveChange={setSeriesActive}
+            />
           ) : null}
           {data ? (
             <ChartResult kind={state.kind} data={data} stale={charts.isPlaceholderData} />

@@ -254,6 +254,32 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ChartAreaList" }
         "429": { $ref: "#/components/responses/Error" }
+  /v1/series:
+    get:
+      operationId: getSeriesAccess
+      responses:
+        "200":
+          description: Whether the signed-in account may run an automatic series of tests (F49)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SeriesAccess" }
+    post:
+      operationId: requestSeries
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        "201": { description: Request stored for an admin to answer }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
   /v1/network:
     get:
       operationId: getNetwork
@@ -513,6 +539,35 @@ paths:
         "204": { description: Resolved }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /v1/admin/series-requests:
+    get:
+      operationId: adminSeriesRequests
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [pending, decided], default: pending } }
+      responses:
+        "200":
+          description: Requests to run an automatic series, newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminSeriesList" }
+        "403": { $ref: "#/components/responses/Error" }
+  /v1/admin/series-requests/{id}:
+    patch:
+      operationId: adminDecideSeries
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approve]
+              properties:
+                approve: { type: boolean }
+      responses:
+        "204": { description: Answered }
+        "404": { $ref: "#/components/responses/Error" }
   /v1/admin/threads:
     get:
       operationId: adminThreads
@@ -661,6 +716,7 @@ components:
         mode: { $ref: "#/components/schemas/TestMode" }
         consentVersion: { type: string }
         engineVersion: { type: string }
+        series: { type: boolean, description: "One test of an automatic series (F49): needs an approved request, and leaves one free slot on the node" }
         client:
           type: object
           properties:
@@ -953,6 +1009,29 @@ components:
               dlMbps: { type: [number, "null"] }
               ulMbps: { type: [number, "null"] }
               rttMs: { type: [number, "null"] }
+    SeriesAccess:
+      type: object
+      required: [access, testsLeft]
+      properties:
+        access: { type: string, enum: [signedOut, none, pending, denied, approved] }
+        testsLeft: { type: integer }
+        requestedAt: { type: [string, "null"], format: date-time }
+    AdminSeriesRequest:
+      type: object
+      required: [id, email, reason, status, testsLeft, createdAt]
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        reason: { type: string }
+        status: { type: string, enum: [pending, approved, denied] }
+        testsLeft: { type: integer }
+        createdAt: { type: string, format: date-time }
+        decidedAt: { type: [string, "null"], format: date-time }
+    AdminSeriesList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AdminSeriesRequest" } }
     ChartMetric:
       type: string
       enum: [dl, ul, rtt, rttDl, jitter]
@@ -1347,9 +1426,10 @@ components:
         id: { type: integer }
     AdminStats:
       type: object
-      required: [openReports, threads, comments, accounts, daily]
+      required: [openReports, openSeriesRequests, threads, comments, accounts, daily]
       properties:
         openReports: { type: integer }
+        openSeriesRequests: { type: integer }
         daily:
           type: array
           description: The last 14 days in Asia/Ho_Chi_Minh, oldest first, zero-filled

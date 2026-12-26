@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { Dialog } from '@/components/ui/Dialog';
-import { AuthForm } from './components/AuthForm';
+import { AuthForm, type AuthPurpose } from './components/AuthForm';
 import { googleStartUrl, useAccount } from './hooks/useAccount';
 
 interface AuthDialogProps {
@@ -10,9 +10,10 @@ interface AuthDialogProps {
   onOpenChange: (open: boolean) => void;
   returnTo: string;
   onSignedIn?: () => void;
+  purpose?: AuthPurpose;
 }
 
-export function AuthDialog({ open, onOpenChange, returnTo, onSignedIn }: AuthDialogProps) {
+export function AuthDialog({ open, onOpenChange, returnTo, onSignedIn, purpose = 'comment' }: AuthDialogProps) {
   const t = useTranslations('auth');
   const common = useTranslations('common');
   const account = useAccount();
@@ -25,7 +26,7 @@ export function AuthDialog({ open, onOpenChange, returnTo, onSignedIn }: AuthDia
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title={t('titleSignIn')} closeLabel={common('close')} maxWidth={440}>
-      <AuthForm google={providers.google} dev={providers.dev} googleHref={googleStartUrl(returnTo)} onSignedIn={finish} />
+      <AuthForm purpose={purpose} google={providers.google} dev={providers.dev} googleHref={googleStartUrl(returnTo)} onSignedIn={finish} />
     </Dialog>
   );
 }

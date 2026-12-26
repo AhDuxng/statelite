@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { AdminStats } from '@statelite/api-client/types';
-import { CommentIcon, DocumentIcon, FlagIcon, PersonIcon } from '@/components/ui/icons';
+import { CommentIcon, DocumentIcon, FlagIcon, PersonIcon, RefreshIcon } from '@/components/ui/icons';
 import { formatNumber } from '@/lib/format';
 
-export type AdminTab = 'reports' | 'threads' | 'comments' | 'accounts';
+export type AdminTab = 'reports' | 'series' | 'threads' | 'comments' | 'accounts';
 
 interface Tile {
   tab: AdminTab;
@@ -19,9 +19,17 @@ export function StatNav({ stats, tab, onChange }: { stats: AdminStats | undefine
   const t = useTranslations('admin');
   const locale = useLocale();
   const count = (value: number) => formatNumber(value, locale, 0);
-  const open = stats?.openReports ?? 0;
+  const waiting = (key: AdminTab, label: string, icon: ReactNode, value: number | undefined): Tile => ({
+    tab: key,
+    label,
+    icon,
+    value,
+    detail: value === undefined ? [] : [value > 0 ? t('needsAction') : t('nothingOpen')],
+    alert: value !== undefined && value > 0,
+  });
   const tiles: Tile[] = [
-    { tab: 'reports', label: t('tabReports'), icon: <FlagIcon size={18} />, value: stats?.openReports, detail: stats ? [open > 0 ? t('needsAction') : t('nothingOpen')] : [], alert: open > 0 },
+    waiting('reports', t('tabReports'), <FlagIcon size={18} />, stats?.openReports),
+    waiting('series', t('tabSeries'), <RefreshIcon size={18} />, stats?.openSeriesRequests),
     {
       tab: 'threads',
       label: t('tabThreads'),
@@ -51,7 +59,7 @@ export function StatNav({ stats, tab, onChange }: { stats: AdminStats | undefine
   ];
 
   return (
-    <nav aria-label={t('overview')} className="grid min-w-0 grid-cols-2 overflow-hidden rounded-2xl border border-line">
+    <nav aria-label={t('overview')} className="grid min-w-0 grid-cols-6 gap-px overflow-hidden rounded-2xl border border-line bg-line">
       {tiles.map((tile, index) => {
         const on = tile.tab === tab;
         const chip = tile.alert ? 'bg-danger/10 text-danger' : on ? 'bg-primary text-ink' : 'bg-select text-primary-text';
@@ -61,7 +69,7 @@ export function StatNav({ stats, tab, onChange }: { stats: AdminStats | undefine
             type="button"
             aria-pressed={on}
             onClick={() => onChange(tile.tab)}
-            className={`flex min-w-0 flex-col items-start justify-between gap-3 p-4 text-left transition-colors duration-200 md:p-6 ${index % 2 === 1 ? 'border-l border-line' : ''} ${index > 1 ? 'border-t border-line' : ''} ${
+            className={`flex min-w-0 flex-col items-start justify-between gap-3 p-4 text-left transition-colors duration-200 md:p-6 ${index < 2 ? 'col-span-3' : index === tiles.length - 1 ? 'col-span-6 sm:col-span-2' : 'col-span-3 sm:col-span-2'} ${
               on ? 'bg-select' : 'bg-white hover:bg-panel'
             }`}
           >

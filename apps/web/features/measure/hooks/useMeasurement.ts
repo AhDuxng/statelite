@@ -9,18 +9,23 @@ import type { WorkerInbound, WorkerOutbound } from '@statelite/engine/workerApi'
 import { apiClient, errorCode } from '@/lib/apiClient';
 import { writeLastResult } from '@/lib/lastResult';
 import { storageKeys, writeStorage } from '@/lib/storage';
-import { useRouter } from '@/i18n/navigation';
 import { createLiveStore, type LiveStore } from '../lib/liveStore';
 import { consentVersion } from '../lib/modes';
 import { createUdpBridge, type UdpBridge } from '../lib/udpBridge';
 import type { GeoFix } from './useGeolocation';
 
 export type MeasureStatus = 'idle' | 'starting' | 'running' | 'processing' | 'processingLate' | 'notStarlink' | 'error';
-export type MeasureError = 'busy' | 'rateLimited' | 'apiDown' | 'nodeUnreachable' | 'failed' | 'aborted';
+export type MeasureError = 'busy' | 'rateLimited' | 'notAllowed' | 'apiDown' | 'nodeUnreachable' | 'failed' | 'aborted';
+
+export type MeasureOutcome =
+  | { kind: 'computed'; session: CreateSessionResponse }
+  | { kind: 'late' | 'aborted' | 'notStarlink' }
+  | { kind: 'error'; error: MeasureError; retryAfterMs: number };
 
 export interface StartOptions {
   node: ApiNode | null;
   mode: TestMode;
+  series?: boolean;
   connectionType: SessionContext['connectionType'];
   purchaseChannel: SessionContext['purchaseChannel'];
   finishLocation: () => GeoFix | null;
@@ -29,6 +34,7 @@ export interface StartOptions {
 const pollIntervalMs = 500;
 const pollTimeoutMs = 30000;
 const busyRetries = 3;
+const busyRetryMaxMs = 10_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -39,11 +45,10 @@ async function loadHls(): Promise<HlsConstructor> {
 
 function retryAfterMs(response: Response): number {
   const seconds = Number(response.headers.get('Retry-After'));
-  return Math.min(10, Number.isFinite(seconds) && seconds > 0 ? seconds : 5) * 1000;
+  return (Number.isFinite(seconds) && seconds > 0 ? seconds : 5) * 1000;
 }
 
 export function useMeasurement(debug: boolean) {
-  const router = useRouter();
   const queryClient = useQueryClient();
   const [liveStore] = useState<LiveStore>(() => createLiveStore());
   const [status, setStatus] = useState<MeasureStatus>('idle');
@@ -69,8 +74,7 @@ export function useMeasurement(debug: boolean) {
   }, []);
 
   const poll = useCallback(
-    async (created: CreateSessionResponse) => {
-      setStatus('processing');
+    async (created: CreateSessionResponse): Promise<MeasureOutcome> => {
       const deadline = Date.now() + pollTimeoutMs;
       while (Date.now() < deadline) {
         const { response } = await apiClient
@@ -81,15 +85,15 @@ export function useMeasurement(debug: boolean) {
           void queryClient.invalidateQueries({ queryKey: ['history'] });
           void queryClient.invalidateQueries({ queryKey: ['data'] });
           void queryClient.invalidateQueries({ queryKey: ['charts'] });
-          router.push(`/result/${created.shareId}`);
-          return;
+          return { kind: 'computed', session: created };
         }
         if (response && response.status !== 202 && response.status >= 400 && response.status !== 503) break;
         await sleep(pollIntervalMs);
       }
       setStatus('processingLate');
+      return { kind: 'late' };
     },
-    [queryClient, router],
+    [queryClient],
   );
 
   const stopWorker = useCallback(() => {
@@ -114,7 +118,7 @@ export function useMeasurement(debug: boolean) {
   }, []);
 
   const runEngine = useCallback(
-    (created: CreateSessionResponse) => {
+    (created: CreateSessionResponse, onOutcome: (outcome: MeasureOutcome) => void) => {
       const worker = new Worker(new URL('../../../workers/engine.worker.ts', import.meta.url), { type: 'module' });
       workerRef.current = worker;
       const udp = createUdpBridge((message) => worker.postMessage(message));
@@ -156,18 +160,20 @@ export function useMeasurement(debug: boolean) {
             if (abortedRef.current) {
               setStatus('idle');
               setError('aborted');
+              onOutcome({ kind: 'aborted' });
               return;
             }
             if (message.reason === 'unreachable') {
               setStatus('error');
               setError('nodeUnreachable');
+              onOutcome({ kind: 'error', error: 'nodeUnreachable', retryAfterMs: 0 });
               return;
             }
             setStatus('processing');
             const located = fix
               ? postContext(created.sessionId, { lat: fix.lat, lon: fix.lon, accuracyM: fix.accuracyM, locSource: 'gps' })
               : Promise.resolve();
-            void located.then(() => poll(created));
+            void located.then(() => poll(created)).then(onOutcome);
           }
         }
       };
@@ -185,7 +191,13 @@ export function useMeasurement(debug: boolean) {
   );
 
   const start = useCallback(
-    async (options: StartOptions) => {
+    async (options: StartOptions): Promise<MeasureOutcome> => {
+      const fail = (failure: MeasureError, waitMs = 0): MeasureOutcome => {
+        setStatus('error');
+        setError(failure);
+        options.finishLocation();
+        return { kind: 'error', error: failure, retryAfterMs: waitMs };
+      };
       abortedRef.current = false;
       setError(null);
       setPhase(null);
@@ -196,7 +208,7 @@ export function useMeasurement(debug: boolean) {
       setStatus('starting');
 
       let created: CreateSessionResponse | null = null;
-      for (let attempt = 0; attempt <= busyRetries && !created; attempt++) {
+      for (let attempt = 0; !created; attempt++) {
         const result = await apiClient
           .POST('/v1/sessions', {
             body: {
@@ -204,6 +216,7 @@ export function useMeasurement(debug: boolean) {
               mode: options.mode,
               consentVersion,
               engineVersion,
+              series: options.series ?? false,
               client: {
                 cpuCores: typeof navigator.hardwareConcurrency === 'number' ? navigator.hardwareConcurrency : null,
                 platform: null,
@@ -211,12 +224,13 @@ export function useMeasurement(debug: boolean) {
             },
           })
           .catch(() => null);
-        if (!result) {
-          setStatus('error');
-          setError('apiDown');
+        if (abortedRef.current) {
+          setStatus('idle');
+          setError('aborted');
           options.finishLocation();
-          return;
+          return { kind: 'aborted' };
         }
+        if (!result) return fail('apiDown');
         if (result.data) {
           created = result.data;
           break;
@@ -225,30 +239,22 @@ export function useMeasurement(debug: boolean) {
         if (code === 'not_starlink') {
           setStatus('notStarlink');
           options.finishLocation();
-          return;
+          return { kind: 'notStarlink' };
         }
-        if (code === 'rate_limited') {
-          setStatus('error');
-          setError('rateLimited');
-          options.finishLocation();
-          return;
-        }
-        if (code !== 'node_busy' || attempt === busyRetries) {
-          setStatus('error');
-          setError(code === 'node_busy' ? 'busy' : 'failed');
-          options.finishLocation();
-          return;
-        }
-        await sleep(retryAfterMs(result.response));
+        const waitMs = retryAfterMs(result.response);
+        if (code === 'rate_limited') return fail('rateLimited', waitMs);
+        if (code === 'series_not_allowed' || code === 'auth_required') return fail('notAllowed');
+        if (code !== 'node_busy') return fail('failed');
+        if (attempt === busyRetries) return fail('busy', waitMs);
+        await sleep(Math.min(busyRetryMaxMs, waitMs));
       }
-      if (!created) return;
 
       writeStorage(storageKeys.lastEstimateMb, String(created.dataEstimateMb));
       setSession(created);
       setStatus('running');
-      runEngine(created);
-
-      void postContext(created.sessionId, { connectionType: options.connectionType, purchaseChannel: options.purchaseChannel });
+      const session = created;
+      void postContext(session.sessionId, { connectionType: options.connectionType, purchaseChannel: options.purchaseChannel });
+      return new Promise((resolve) => runEngine(session, resolve));
     },
     [liveStore, postContext, runEngine],
   );

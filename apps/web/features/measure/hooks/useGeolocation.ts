@@ -68,5 +68,7 @@ export function useGeolocation() {
     [stop],
   );
 
-  return { status, fix, start, stop };
+  const best = useCallback(() => bestRef.current, []);
+
+  return { status, fix, start, stop, best };
 }

@@ -31,11 +31,11 @@ func (s *Server) handleAdminStats(w http.ResponseWriter, r *http.Request, _ *sto
 		daily = append(daily, map[string]any{"date": d.Date.Format(time.DateOnly), "threads": d.Threads, "comments": d.Comments, "reports": d.Reports})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"openReports": st.OpenReports,
-		"threads":     map[string]int{"total": st.Threads, "hidden": st.ThreadsHidden, "locked": st.ThreadsLocked, "new7Days": st.ThreadsNew7Days},
-		"comments":    map[string]int{"total": st.Comments, "hidden": st.CommentsHidden, "new7Days": st.CommentsNew7Days},
-		"accounts":    map[string]int{"total": st.Accounts, "banned": st.AccountsBanned, "new7Days": st.AccountsNew7Days},
-		"daily":       daily,
+		"openReports": st.OpenReports, "openSeriesRequests": st.OpenSeriesRequests,
+		"threads":  map[string]int{"total": st.Threads, "hidden": st.ThreadsHidden, "locked": st.ThreadsLocked, "new7Days": st.ThreadsNew7Days},
+		"comments": map[string]int{"total": st.Comments, "hidden": st.CommentsHidden, "new7Days": st.CommentsNew7Days},
+		"accounts": map[string]int{"total": st.Accounts, "banned": st.AccountsBanned, "new7Days": st.AccountsNew7Days},
+		"daily":    daily,
 	})
 }
 

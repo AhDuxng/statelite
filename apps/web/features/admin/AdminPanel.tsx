@@ -12,6 +12,7 @@ import { AccountsTab } from './components/AccountsTab';
 import { ActivityPanel } from './components/ActivityPanel';
 import { CommentsTab } from './components/CommentsTab';
 import { ReportsTab } from './components/ReportsTab';
+import { SeriesTab } from './components/SeriesTab';
 import { StatNav, type AdminTab } from './components/StatNav';
 import { ThreadsTab } from './components/ThreadsTab';
 import { useAdminRefresh, useAdminStats } from './hooks/useAdmin';
@@ -25,6 +26,7 @@ function AdminDashboard({ selfId, stats }: { selfId: string; stats: AdminStats |
         <ActivityPanel days={stats?.daily} />
       </div>
       {tab === 'reports' ? <ReportsTab /> : null}
+      {tab === 'series' ? <SeriesTab /> : null}
       {tab === 'threads' ? <ThreadsTab /> : null}
       {tab === 'comments' ? <CommentsTab /> : null}
       {tab === 'accounts' ? <AccountsTab selfId={selfId} /> : null}

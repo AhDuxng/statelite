@@ -60,8 +60,9 @@ func (s *Server) handleNodes(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"nodes": out})
 }
 
-// pickNode balances load as in docs/14 §4.2: enabled, recent heartbeat, same region, most free slots.
-func (s *Server) pickNode(r *http.Request, requested *string, now time.Time, client string) (*store.Node, error) {
+// pickNode balances load as in docs/14 §4.2: enabled, recent heartbeat, same region, most free slots. A series never
+// takes the last free slot, so somebody running a single test does not wait for it.
+func (s *Server) pickNode(r *http.Request, requested *string, now time.Time, client string, series bool) (*store.Node, error) {
 	ctx, cancel := dbCtx(r)
 	defer cancel()
 	nodes, err := s.store.ListNodes(ctx, s.reservations.ignored(client, now))
@@ -84,6 +85,9 @@ func (s *Server) pickNode(r *http.Request, requested *string, now time.Time, cli
 				continue
 			}
 			free := n.MaxSessions - n.ActiveSlots
+			if series && n.MaxSessions > 1 && free < 2 {
+				continue
+			}
 			switch {
 			case free > bestFree:
 				best, bestFree = []store.Node{n}, free

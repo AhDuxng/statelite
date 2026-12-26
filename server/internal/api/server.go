@@ -71,6 +71,7 @@ type Server struct {
 	threadAccount  *ratelimit.Limiter
 	commentAccount *ratelimit.Limiter
 	reportAccount  *ratelimit.Limiter
+	seriesAccount  *ratelimit.Limiter
 
 	reservations reservations
 
@@ -96,6 +97,7 @@ func NewServer(cfg Config, st *store.Store, signer *token.Signer, params protoco
 		threadAccount:  ratelimit.New(10, 24*time.Hour),
 		commentAccount: ratelimit.New(60, time.Hour),
 		reportAccount:  ratelimit.New(20, 24*time.Hour),
+		seriesAccount:  ratelimit.New(5, 24*time.Hour),
 	}
 	s.table.Store(netclass.NewTable(0, nil, cfg.Allowlist))
 	return s
@@ -158,6 +160,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/reports/{period}", s.handleReport)
 	mux.HandleFunc("GET /v1/charts", s.handleCharts)
 	mux.HandleFunc("GET /v1/charts/areas", s.handleChartAreas)
+	mux.HandleFunc("GET /v1/series", s.handleGetSeries)
+	mux.HandleFunc("POST /v1/series", s.handleRequestSeries)
 	mux.HandleFunc("GET /v1/network", s.handleNetwork)
 	mux.HandleFunc("GET /v1/starlink-metrics", s.handleStarlinkMetrics)
 
@@ -183,6 +187,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/admin/stats", s.adminOnly(s.handleAdminStats))
 	mux.HandleFunc("GET /v1/admin/abuse-reports", s.adminOnly(s.handleAdminReports))
 	mux.HandleFunc("POST /v1/admin/abuse-reports/{id}/resolve", s.adminOnly(s.handleAdminResolveReport))
+	mux.HandleFunc("GET /v1/admin/series-requests", s.adminOnly(s.handleAdminSeries))
+	mux.HandleFunc("PATCH /v1/admin/series-requests/{id}", s.adminOnly(s.handleAdminDecideSeries))
 	mux.HandleFunc("GET /v1/admin/threads", s.adminOnly(s.handleAdminThreads))
 	mux.HandleFunc("GET /v1/admin/comments", s.adminOnly(s.handleAdminComments))
 	mux.HandleFunc("GET /v1/admin/accounts", s.adminOnly(s.handleAdminAccounts))

@@ -5,7 +5,10 @@ import { useTranslations } from 'next-intl';
 import { primaryButton, quietButton, textField } from '@/components/ui/buttonStyles';
 import { ApiFailure, useDevLogin } from '../hooks/useAccount';
 
+export type AuthPurpose = 'comment' | 'series';
+
 interface AuthFormProps {
+  purpose: AuthPurpose;
   google: boolean;
   dev: boolean;
   googleHref: string;
@@ -68,12 +71,12 @@ function DevLoginForm({ onSignedIn }: { onSignedIn: () => void }) {
   );
 }
 
-export function AuthForm({ google, dev, googleHref, onSignedIn }: AuthFormProps) {
+export function AuthForm({ purpose, google, dev, googleHref, onSignedIn }: AuthFormProps) {
   const t = useTranslations('auth');
   return (
     <div className="flex flex-col gap-5 px-6 py-5">
-      <p className="m-0 text-[15px] leading-relaxed text-text2">{t('lead')}</p>
-      <p className="m-0 rounded-lg bg-select px-4 py-3 text-[14px] leading-relaxed text-deep">{t('publicNotice')}</p>
+      <p className="m-0 text-[15px] leading-relaxed text-text2">{t(purpose === 'series' ? 'seriesLead' : 'lead')}</p>
+      {purpose === 'comment' ? <p className="m-0 rounded-lg bg-select px-4 py-3 text-[14px] leading-relaxed text-deep">{t('publicNotice')}</p> : null}
       {google ? (
         <a href={googleHref} className={`${quietButton} w-full`}>
           <GoogleMark />

@@ -26,6 +26,7 @@ type createSessionRequest struct {
 	Mode           string  `json:"mode"`
 	ConsentVersion string  `json:"consentVersion"`
 	EngineVersion  string  `json:"engineVersion"`
+	Series         bool    `json:"series"`
 	Client         struct {
 		CPUCores *int    `json:"cpuCores"`
 		Platform *string `json:"platform"`
@@ -67,7 +68,7 @@ func (s *Server) handleCreateSession(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := dbCtx(r)
 	defer cancel()
 	client := rateKey(ip)
-	node, err := s.pickNode(r, req.NodeID, now, client)
+	node, err := s.pickNode(r, req.NodeID, now, client, req.Series)
 	if err != nil {
 		s.internalError(w, r, err)
 		return
@@ -75,6 +76,9 @@ func (s *Server) handleCreateSession(w http.ResponseWriter, r *http.Request) {
 	if node == nil {
 		w.Header().Set("Retry-After", "30")
 		s.writeError(w, r, http.StatusServiceUnavailable, "node_busy", "no measurement node has a free slot")
+		return
+	}
+	if req.Series && !s.useSeriesTest(w, r) {
 		return
 	}
 	sessionID := uuid.NewString()

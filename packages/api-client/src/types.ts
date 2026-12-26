@@ -47,3 +47,5 @@ export type ChartSpread = Schemas['ChartSpread'];
 export type ChartBox = Schemas['ChartBox'];
 export type ChartSlot = Schemas['ChartSlot'];
 export type ChartDistribution = Schemas['ChartDistribution'];
+export type SeriesAccess = Schemas['SeriesAccess'];
+export type AdminSeriesRequest = Schemas['AdminSeriesRequest'];

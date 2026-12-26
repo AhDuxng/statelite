@@ -129,7 +129,8 @@
     "liveTilesAria": "Live figures",
     "liveJitter": "Jitter (so far)",
     "liveLoss": "Packet loss (so far)",
-    "guideLink": "First time? See the guide"
+    "guideLink": "First time? See the guide",
+    "notAllowed": "You have used all your approved automatic tests. Please send a new request."
   },
   "consent": {
     "h1": "Before the test",
@@ -604,13 +605,13 @@
   },
   "privacy": {
     "h1": "Privacy",
-    "lead": "Testing needs no account. Statelite collects only what a test needs, plus your Google email if you sign in to comment.",
+    "lead": "Testing needs no account. Statelite collects only what a test needs, plus your Google email if you sign in to comment or to ask for automatic tests.",
     "collectH": "What we collect",
     "collect1": "A random device ID (cookie), not linked to your identity.",
     "collect2": "Results recorded by the server: amount of data, latency and connection details (TCP).",
     "collect3": "Coordinates of the measuring device (if you allow location), accuracy and source; link type; where you bought Starlink (if you answer).",
     "collect4": "Browser, major version, operating system and CPU core count.",
-    "collect5": "Only if you sign in: the email and account ID Google sends, your posts and replies, and reports you send. Google knows you signed in to Statelite; Statelite receives no password or other data from Google.",
+    "collect5": "Only if you sign in: the email and account ID Google sends, your posts and replies, reports you send, and your requests for automatic tests. Only admins see those requests. Google knows you signed in to Statelite; Statelite receives no password or other data from Google.",
     "notCollectH": "What we do not collect",
     "notCollect": "Name, phone number, password, full IP address, dish ID, serial number, screenshots, MAC address. Email is collected only if you sign in with Google.",
     "publishH": "What is published",
@@ -618,7 +619,7 @@
     "rightsH": "Your rights",
     "rights": "View, download as CSV and delete single tests or everything from History; points leave the map within 15 minutes. Deleting a test also deletes its discussion. You can edit or delete your posts and replies, and delete your account at any time. Remaining posts then show \"Deleted account\"; delete them first if you want them gone. If you lose the cookie, contact us with the test code to request deletion.",
     "retentionH": "Retention",
-    "retention": "Test data is kept 24 months for the map. Tests you delete are erased for good after 30 days. Your account is kept until you delete it."
+    "retention": "Test data is kept 24 months for the map. Tests you delete are erased for good after 30 days. Your account and test requests are kept until you delete the account."
   },
   "about": {
     "h1": "About",
@@ -751,7 +752,8 @@
       "google_cancelled": "You cancelled Google sign-in.",
       "google_conflict": "This email is already linked to another Google account.",
       "internal": "Something went wrong. Please try again."
-    }
+    },
+    "seriesLead": "Sign in with your Google account to ask for automatic tests. Statelite only receives your email address from Google and never sees your password."
   },
   "discussions": {
     "metaTitle": "Discussions on Starlink test results - Statelite",
@@ -934,7 +936,7 @@
     "emptyAccounts": "No accounts yet.",
     "actionError": "That action did not go through. Reload the page and try again.",
     "active": "Active",
-    "lead": "Follow discussion activity and handle reported content.",
+    "lead": "Follow discussions, handle reported content and answer requests for automatic tests.",
     "updated": "Data as of {time}",
     "refresh": "Refresh",
     "activityTitle": "Last 14 days",
@@ -943,7 +945,22 @@
     "activityLabel": "Column chart: new posts and replies per day over the last 14 days",
     "seriesThreads": "New posts",
     "seriesComments": "New replies",
-    "colDate": "Date"
+    "colDate": "Date",
+    "tabSeries": "Test requests",
+    "seriesPending": "Waiting",
+    "seriesDecided": "Answered",
+    "emptySeriesPending": "No requests waiting. New ones from the Charts page show up here.",
+    "emptySeriesDecided": "No requests answered yet.",
+    "colRequester": "Sent by",
+    "colSeriesReason": "Purpose",
+    "seriesStatus": {
+      "pending": "Waiting",
+      "approved": "Approved",
+      "denied": "Denied"
+    },
+    "seriesLeft": "{count, plural, one {# test left} other {# tests left}}",
+    "approve": "Approve",
+    "deny": "Deny"
   },
   "contact": {
     "h": "Contact",
@@ -1049,6 +1066,23 @@
     "loadFailed": "Could not load the chart.",
     "haveNone": "You have no tests yet",
     "have": "{have} of {need} tests so far",
+    "running": "Running test {number} of {need}",
+    "cost": "Takes about {minutes} min and {size} of data.",
+    "costTime": "Takes about {minutes} min.",
+    "askWhy": "A chart needs at least {need} tests to mean something. Statelite can run all the missing ones after a single press. Back-to-back tests are heavy on the server, so they need approval first. {cost}",
+    "signInToAsk": "Sign in with Google to ask",
+    "reason": "What do you need these figures for?",
+    "sendRequest": "Send request",
+    "requestFailed": "The request was not sent. Please try again.",
+    "pending": "Request sent at {time}. Once it is approved, the test button shows up here.",
+    "denied": "Your last request was not approved. You can send a new one and explain your purpose in more detail.",
+    "manual": "Do not want to wait? <link>Test one at a time</link>; those results count too.",
+    "measureMore": "Run {count, plural, one {# more test} other {# more tests}}",
+    "keepOpen": "Keep this page open until the tests are done.",
+    "waitLimit": "You have used all your tests for this hour. Statelite continues at {time}.",
+    "waitBusy": "The test server is busy. Statelite continues at {time}.",
+    "notStarlink": "This device is not on Starlink, so tests cannot run.",
+    "notCounted": "Stopped because 3 tests in a row gave no result. Check your connection, then continue.",
     "better": "Better than the median",
     "worse": "Worse than the median",
     "betterMedian": "Better median",

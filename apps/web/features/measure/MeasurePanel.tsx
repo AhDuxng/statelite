@@ -6,12 +6,10 @@ import { useLocale, useTranslations } from 'next-intl';
 import { phasesForMode } from '@statelite/engine/protocol';
 import { ConnectionInfoPanel } from '@/features/connection/ConnectionInfoPanel';
 import { useConnectionInfo } from '@/features/connection/hooks/useConnectionInfo';
-import { useDataUsage } from '@/features/settings/hooks/useDataUsage';
 import { useSpeedUnit } from '@/features/settings/hooks/useSpeedUnit';
-import { useWarnLimit } from '@/features/settings/hooks/useWarnLimit';
+import { useRouter } from '@/i18n/navigation';
 import { formatClock, formatMs } from '@/lib/format';
 import { parseMeasureParams } from '@/lib/urlParams';
-import { ConsentSheet } from './components/ConsentSheet';
 import { DebugLog } from './components/DebugLog';
 import { IdlePanel } from './components/IdlePanel';
 import { MeasureView } from './components/MeasureView';
@@ -20,16 +18,15 @@ import { NotStarlinkNotice } from './components/NotStarlinkNotice';
 import { RunningPanel } from './components/RunningPanel';
 import { ScanPanel, type ScanStep } from './components/ScanPanel';
 import { StatusPanel } from './components/StatusPanel';
-import { UsageWarnDialog } from './components/UsageWarnDialog';
-import { useConsentFlow, type ConsentAnswers } from './hooks/useConsentFlow';
-import { useGeolocation } from './hooks/useGeolocation';
 import { useLiveChart } from './hooks/useLiveChart';
 import { useLiveGauge } from './hooks/useLiveGauge';
 import { useLiveTiles } from './hooks/useLiveTiles';
 import { LiveTiles } from './components/LiveTiles';
+import { useMeasureGate } from './hooks/useMeasureGate';
 import { useMeasurement } from './hooks/useMeasurement';
 import { useNodeSelection } from './hooks/useNodeSelection';
 import { chooserModes, effectiveMode, estimateSeconds, type ChooserMode } from './lib/modes';
+import { MeasureDialogs } from './MeasureDialogs';
 import { ServerPicker } from './ServerPicker';
 
 export function MeasurePanel() {
@@ -40,24 +37,20 @@ export function MeasurePanel() {
   const notStarlinkT = useTranslations('notStarlink');
   const scanT = useTranslations('scan');
   const locale = useLocale();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const params = parseMeasureParams(new URLSearchParams(searchParams.toString()));
 
   const { unit } = useSpeedUnit();
-  const { limitGb } = useWarnLimit();
-  const usage = useDataUsage(limitGb !== null);
   const connectionInfo = useConnectionInfo();
   const nodeSelection = useNodeSelection(params.node);
-  const geo = useGeolocation();
+  const gate = useMeasureGate();
+  const { geo, locating } = gate;
   const measurement = useMeasurement(params.debug);
-  const consent = useConsentFlow();
 
   const [chooser, setChooser] = useState<ChooserMode>('full');
   const [connectionOpen, setConnectionOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [warnOpen, setWarnOpen] = useState(false);
-  const [locating, setLocating] = useState(false);
-  const skipLocationRef = useRef<(() => void) | null>(null);
   const autoRanRef = useRef(false);
 
   const mode = effectiveMode(chooser, params.test);
@@ -69,33 +62,17 @@ export function MeasurePanel() {
   const chartRef = useLiveChart(measurement.liveStore, running);
   const unitLabel = unit === 'mbit' ? common('mbps') : common('mBps');
 
-  const launch = async (answers: ConsentAnswers) => {
-    setLocating(true);
-    const skipped = new Promise<void>((resolve) => {
-      skipLocationRef.current = resolve;
+  const requestStart = () =>
+    gate.request(async (answers) => {
+      const outcome = await measurement.start({
+        node: nodeSelection.selectedNode,
+        mode,
+        connectionType: answers.connectionType,
+        purchaseChannel: answers.purchaseChannel,
+        finishLocation: geo.stop,
+      });
+      if (outcome.kind === 'computed') router.push(`/result/${outcome.session.shareId}`);
     });
-    await Promise.race([geo.start(), skipped]);
-    skipLocationRef.current = null;
-    setLocating(false);
-    void measurement.start({
-      node: nodeSelection.selectedNode,
-      mode,
-      connectionType: answers.connectionType,
-      purchaseChannel: answers.purchaseChannel,
-      finishLocation: geo.stop,
-    });
-  };
-
-  const proceed = () => consent.begin((answers) => void launch(answers));
-
-  const requestStart = () => {
-    const usedMb = usage.data?.dataUsedMb ?? 0;
-    if (limitGb !== null && usedMb >= limitGb * 1024) {
-      setWarnOpen(true);
-      return;
-    }
-    proceed();
-  };
 
   const ready = !nodeSelection.loading && !nodeSelection.pinging;
   const connection = connectionInfo.data;
@@ -159,7 +136,7 @@ export function MeasurePanel() {
       />
     );
   } else if (locating) {
-    panel = <StatusPanel message={t('locating')} busy actionLabel={t('locationSkip')} onAction={() => skipLocationRef.current?.()} />;
+    panel = <StatusPanel message={t('locating')} busy actionLabel={t('locationSkip')} onAction={gate.skipLocation} />;
   } else if (running) {
     panel = (
       <RunningPanel
@@ -307,28 +284,7 @@ export function MeasurePanel() {
         selectionMode={nodeSelection.selectionMode}
         onChoose={nodeSelection.choose}
       />
-      <ConsentSheet
-        open={consent.open}
-        onOpenChange={consent.setOpen}
-        showConsent={consent.showConsent}
-        askConnection={consent.askConnection}
-        askPurchase={consent.askPurchase}
-        connection={consent.connection}
-        purchase={consent.purchase}
-        estimateMb={consent.estimateMb}
-        onConnectionChange={consent.setConnection}
-        onPurchaseChange={consent.setPurchase}
-        onAgree={consent.agree}
-      />
-      <UsageWarnDialog
-        open={warnOpen}
-        limitGb={limitGb ?? 0}
-        onCancel={() => setWarnOpen(false)}
-        onContinue={() => {
-          setWarnOpen(false);
-          proceed();
-        }}
-      />
+      <MeasureDialogs gate={gate} />
     </>
   );
 }
