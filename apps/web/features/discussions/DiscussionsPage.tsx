@@ -3,7 +3,6 @@ import { getTranslations } from 'next-intl/server';
 import type { ThreadPage, ThreadSummary } from '@statelite/api-client/types';
 import { ClosedStatusIcon, DownloadIcon, OpenStatusIcon } from '@/components/ui/icons';
 import { pageContainer, quietButton } from '@/components/ui/buttonStyles';
-import { AccountBar } from '@/features/account/AccountBar';
 import { Link } from '@/i18n/navigation';
 import { formatMs, formatNumber } from '@/lib/format';
 import { serverGet } from '@/lib/serverApi';
@@ -70,14 +69,9 @@ export async function DiscussionsPage({ query, locale }: { query: ThreadQuery; l
 
   return (
     <main className={`${pageContainer} flex animate-fade-up flex-col gap-8 py-10 md:py-14`}>
-      <div className="flex flex-wrap items-start justify-between gap-6">
-        <div className="flex max-w-[68ch] flex-col gap-3">
-          <h1 className="title-display m-0 text-[32px] md:text-[40px]">{t('h1')}</h1>
-          <p className="m-0 text-[16px] leading-relaxed text-text2">{t('lead')}</p>
-        </div>
-        <Suspense fallback={null}>
-          <AccountBar />
-        </Suspense>
+      <div className="flex max-w-[68ch] flex-col gap-3">
+        <h1 className="title-display m-0 text-[32px] md:text-[40px]">{t('h1')}</h1>
+        <p className="m-0 text-[16px] leading-relaxed text-text2">{t('lead')}</p>
       </div>
 
       <Suspense fallback={null}>

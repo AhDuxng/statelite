@@ -7,7 +7,7 @@ import type { ChartMetric, Charts } from '@statelite/api-client/types';
 import { phasesForMode } from '@statelite/engine/protocol';
 import { linkButton, outlineButton, primaryButton } from '@/components/ui/buttonStyles';
 import { AuthDialog } from '@/features/account/AuthDialog';
-import { useReturnTo } from '@/features/account/AccountBar';
+import { useReturnTo } from '@/features/account/hooks/useReturnTo';
 import { useConnectionInfo } from '@/features/connection/hooks/useConnectionInfo';
 import { MeasureDialogs } from '@/features/measure/MeasureDialogs';
 import { useLiveGauge } from '@/features/measure/hooks/useLiveGauge';

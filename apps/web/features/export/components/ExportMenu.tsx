@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId } from 'react';
 import { DownloadIcon } from '@/components/ui/icons';
 import { outlineButton } from '@/components/ui/buttonStyles';
+import { usePopover } from '@/lib/usePopover';
 
 export interface ExportMenuItem {
   key: string;
@@ -21,25 +22,8 @@ interface ExportMenuProps {
 const itemClass = 'flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-[15px] text-ink hover:bg-select hover:text-deep';
 
 export function ExportMenu({ label, items, busy, error }: ExportMenuProps) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
+  const { rootRef, open, setOpen } = usePopover();
   const menuId = useId();
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onPointer);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
 
   return (
     <div ref={rootRef} className="relative">
@@ -48,7 +32,7 @@ export function ExportMenu({ label, items, busy, error }: ExportMenuProps) {
         aria-expanded={open}
         aria-controls={menuId}
         disabled={busy}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => setOpen(!open)}
         className={`${outlineButton} w-full sm:w-auto`}
       >
         <DownloadIcon />

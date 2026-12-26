@@ -1,8 +1,10 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { usePathname, useRouter } from '@/i18n/navigation';
+import { AccountMenu, AccountMenuPlaceholder } from '@/features/account/AccountMenu';
+import { AuthErrorNotice } from '@/features/account/AuthErrorNotice';
 import { SettingsPanel } from '@/features/settings/SettingsPanel';
 import { HeaderView } from './components/HeaderView';
 import { useActiveInView } from './hooks/useActiveInView';
@@ -46,7 +48,15 @@ export function Header() {
         locale={locale}
         onOpenSettings={() => setSettingsOpen(true)}
         onLocaleChange={(next) => router.replace(pathname, { locale: next })}
+        account={
+          <Suspense fallback={<AccountMenuPlaceholder />}>
+            <AccountMenu />
+          </Suspense>
+        }
       />
+      <Suspense fallback={null}>
+        <AuthErrorNotice />
+      </Suspense>
       <SettingsPanel open={settingsOpen} onOpenChange={setSettingsOpen} />
     </>
   );

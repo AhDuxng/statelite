@@ -7,7 +7,6 @@ import { Dialog } from '@/components/ui/Dialog';
 import { CommentIcon } from '@/components/ui/icons';
 import { linkButton, outlineButton, primaryButton, quietButton } from '@/components/ui/buttonStyles';
 import { AuthDialog } from '@/features/account/AuthDialog';
-import { AuthErrorNotice } from '@/features/account/AccountBar';
 import { useAccount } from '@/features/account/hooks/useAccount';
 import { useRouter } from '@/i18n/navigation';
 import { parseLastResult, readLastResultRaw } from '@/lib/lastResult';
@@ -56,9 +55,11 @@ export function StartDiscussion({ sessionId, shareId, defaultTitle }: StartDiscu
 
   useEffect(() => {
     if (!wantsCompose || !account.isSuccess) return;
-    window.history.replaceState(null, '', pathname);
+    const rest = new URLSearchParams(params.toString());
+    rest.delete('compose');
+    window.history.replaceState(null, '', rest.size > 0 ? `${pathname}?${rest}` : pathname);
     if (account.data.account) setComposeOpen(true);
-  }, [wantsCompose, account.isSuccess, account.data, pathname]);
+  }, [wantsCompose, account.isSuccess, account.data, pathname, params]);
 
   const begin = () => {
     setPromptOpen(false);
@@ -72,7 +73,6 @@ export function StartDiscussion({ sessionId, shareId, defaultTitle }: StartDiscu
         <CommentIcon />
         {t('startButton')}
       </button>
-      {wantsCompose ? <AuthErrorNotice /> : null}
       <Dialog
         open={promptOpen}
         onOpenChange={setPromptOpen}

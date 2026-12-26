@@ -4,7 +4,6 @@ import { getTranslations } from 'next-intl/server';
 import type { ThreadDetail } from '@statelite/api-client/types';
 import { ArrowIcon } from '@/components/ui/icons';
 import { pageContainer } from '@/components/ui/buttonStyles';
-import { AccountBar } from '@/features/account/AccountBar';
 import { Link } from '@/i18n/navigation';
 import { formatDateTime, formatMs, formatNumber } from '@/lib/format';
 import { serverGet } from '@/lib/serverApi';
@@ -71,17 +70,12 @@ export async function ThreadDetailPage({ id, locale }: { id: string; locale: str
 
   return (
     <main className={`${pageContainer} flex animate-fade-up flex-col gap-8 py-10 md:py-14`}>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <Link href="/discussions" className="flex items-center gap-1.5 text-[14px] text-primary-text hover:text-deep">
-          <span className="rotate-180">
-            <ArrowIcon />
-          </span>
-          {t('back')}
-        </Link>
-        <Suspense fallback={null}>
-          <AccountBar />
-        </Suspense>
-      </div>
+      <Link href="/discussions" className="flex items-center gap-1.5 self-start text-[14px] text-primary-text hover:text-deep">
+        <span className="rotate-180">
+          <ArrowIcon />
+        </span>
+        {t('back')}
+      </Link>
 
       <header className="flex flex-col gap-4 border-b border-line pb-6">
         <h1 className="title-display m-0 text-[28px] leading-tight md:text-[36px]">{thread.title}</h1>

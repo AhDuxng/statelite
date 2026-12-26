@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { outlineButton, primaryButton, textArea } from '@/components/ui/buttonStyles';
 import { AuthDialog } from '@/features/account/AuthDialog';
-import { useReturnTo } from '@/features/account/AccountBar';
+import { useReturnTo } from '@/features/account/hooks/useReturnTo';
 import { useAccount, useHydrated } from '@/features/account/hooks/useAccount';
 import { useRouter } from '@/i18n/navigation';
 import { AnonymousCheckbox, useErrorText } from './ThreadFormDialog';
