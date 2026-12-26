@@ -9,6 +9,9 @@ import (
 	"net/http"
 	"net/netip"
 	"strings"
+	"time"
+
+	"github.com/statelite/statelite/server/internal/fetch"
 )
 
 type Entry struct {
@@ -114,22 +117,9 @@ func NewDownload(feed, pops []byte) *Download {
 }
 
 func get(ctx context.Context, client *http.Client, url string) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	res, err := fetch.Get(ctx, client, url, "statelite-geofeed/1", time.Time{})
 	if err != nil {
-		return nil, fmt.Errorf("request %s: %w", url, err)
+		return nil, err
 	}
-	req.Header.Set("User-Agent", "statelite-geofeed/1")
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("get %s: %w", url, err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("get %s: status %d", url, resp.StatusCode)
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
-	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", url, err)
-	}
-	return body, nil
+	return res.Body, nil
 }

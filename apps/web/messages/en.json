@@ -532,7 +532,18 @@
     "nation": "Nationwide",
     "archiveH": "Archive",
     "empty": "No report periods yet.",
-    "noProvinces": "No province has tests in this period yet."
+    "noProvinces": "No province has tests in this period yet.",
+    "officialH": "Against Starlink's published figures",
+    "officialPublished": "Starlink updated on {date}",
+    "officialColMetric": "Metric",
+    "officialColMeasured": "Statelite, median",
+    "officialColMedian": "Starlink, median",
+    "officialColRange": "Starlink, usual range",
+    "officialRange": "{low} - {high}",
+    "officialNote": "Starlink's figures come from its coverage map: Residential users at peak hours, refreshed monthly. The usual range is the middle 60% of users, leaving out the lowest 20% and the highest 20%. Starlink measures latency from its router to the Internet, while Statelite measures from the browser to its test server, at any hour and on any plan.",
+    "officialSource": "Starlink map",
+    "officialCaveat": "The two are measured differently, so use them for reference only.",
+    "officialNoteLabel": "What is different?"
   },
   "network": {
     "h1": "Starlink network in Vietnam",

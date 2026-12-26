@@ -30,6 +30,7 @@ type cfg struct {
 	PointTime        string        `env:"PRIVACY_POINT_TIME" envDefault:"date"`
 	GeofeedURL       string        `env:"GEOFEED_URL" envDefault:"https://geoip.starlinkisp.net/feed.csv"`
 	GeofeedPopsURL   string        `env:"GEOFEED_POPS_URL" envDefault:"https://geoip.starlinkisp.net/pops.csv"`
+	MetricsURL       string        `env:"STARLINK_METRICS_URL"`
 	CitiesFile       string        `env:"CITIES_FILE"`
 	HealthListen     string        `env:"HEALTH_LISTEN" envDefault:":8081"`
 	Concurrency      int           `env:"WORKER_CONCURRENCY" envDefault:"2"`
@@ -84,9 +85,10 @@ func run(logger *slog.Logger) error {
 	workers := river.NewWorkers()
 	jobs.Register(workers, jobs.Deps{
 		Store: st, Logger: logger, Location: loc,
-		Snapshots: &jobs.SnapshotWriter{Store: st, Dir: c.PublicDataDir, PointDateOnly: c.PointTime == "date", EngineVersion: version, Cities: cities},
-		Geofeed:   jobs.GeofeedConfig{FeedURL: c.GeofeedURL, PopsURL: c.GeofeedPopsURL, Client: &http.Client{Timeout: 60 * time.Second}},
-		Alerts:    jobs.AlertConfig{WebhookURL: c.AlertWebhookURL, Client: &http.Client{Timeout: 10 * time.Second}},
+		Snapshots:       &jobs.SnapshotWriter{Store: st, Dir: c.PublicDataDir, PointDateOnly: c.PointTime == "date", EngineVersion: version, Cities: cities},
+		Geofeed:         jobs.GeofeedConfig{FeedURL: c.GeofeedURL, PopsURL: c.GeofeedPopsURL, Client: &http.Client{Timeout: 60 * time.Second}},
+		StarlinkMetrics: jobs.SourceConfig{URL: c.MetricsURL, Client: &http.Client{Timeout: 60 * time.Second}},
+		Alerts:          jobs.AlertConfig{WebhookURL: c.AlertWebhookURL, Client: &http.Client{Timeout: 10 * time.Second}},
 	})
 	client, err := river.NewClient[pgx.Tx](riverpgxv5.New(pool), &river.Config{
 		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: c.Concurrency}},

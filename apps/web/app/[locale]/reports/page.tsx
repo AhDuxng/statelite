@@ -19,7 +19,7 @@ export default async function ReportsPage({
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations('reports');
-  const { periods, report } = await loadReports(null);
+  const { periods, report, official } = await loadReports(null);
   if (!report) {
     return (
       <ProsePage title={t('h1')}>
@@ -27,5 +27,5 @@ export default async function ReportsPage({
       </ProsePage>
     );
   }
-  return <ReportPage report={report} periods={periods} sort={parseSort((await searchParams).sort)} locale={locale} />;
+  return <ReportPage report={report} periods={periods} official={official} sort={parseSort((await searchParams).sort)} locale={locale} />;
 }

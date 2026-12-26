@@ -14,6 +14,7 @@ export type Series = Schemas['Series'];
 export type Compare = Schemas['Compare'];
 export type CompareGroup = Schemas['CompareGroup'];
 export type Insights = Schemas['Insights'];
+export type StarlinkMetrics = Schemas['StarlinkMetrics'];
 export type HistoryItem = Schemas['HistoryItem'];
 export type HistoryPage = Schemas['HistoryPage'];
 export type Usage = Schemas['Usage'];

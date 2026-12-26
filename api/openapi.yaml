@@ -235,6 +235,15 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Network" }
+  /v1/starlink-metrics:
+    get:
+      operationId: getStarlinkMetrics
+      responses:
+        "200":
+          description: The figures Starlink itself publishes for Vietnam on its coverage map, from the latest file the worker stored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StarlinkMetrics" }
   /v1/auth/me:
     get:
       operationId: getAuthMe
@@ -952,6 +961,28 @@ components:
         trackedSince: { type: [string, "null"], format: date-time, description: "Date of the first snapshot this service compared against" }
         prefixes: { type: array, items: { $ref: "#/components/schemas/NetworkPrefix" } }
         changes: { type: array, items: { $ref: "#/components/schemas/NetworkChange" } }
+    PercentileRange:
+      type: object
+      description: Starlink ranks percentiles by performance, so p80 is the better end (lowest latency, highest speed)
+      required: [p20, p50, p80]
+      properties:
+        p20: { type: number }
+        p50: { type: number }
+        p80: { type: number }
+    StarlinkMetrics:
+      type: object
+      required: [country, latest]
+      properties:
+        country: { type: string }
+        latest:
+          type: [object, "null"]
+          description: Null until the worker has stored a file
+          required: [publishedAt, latencyMs, downloadMbps, uploadMbps]
+          properties:
+            publishedAt: { type: string, format: date-time, description: "Last-Modified time of Starlink's file" }
+            latencyMs: { $ref: "#/components/schemas/PercentileRange" }
+            downloadMbps: { $ref: "#/components/schemas/PercentileRange" }
+            uploadMbps: { $ref: "#/components/schemas/PercentileRange" }
     Heartbeat:
       type: object
       properties:

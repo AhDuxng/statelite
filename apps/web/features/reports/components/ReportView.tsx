@@ -44,6 +44,7 @@ interface ReportViewProps {
   sortTabs: { key: RankColumn; label: string; href: string; current: boolean }[];
   sortKey: RankColumn;
   rows: RankRow[];
+  official: ReactNode;
   trend: ReactNode;
   actions: ReactNode;
 }
@@ -94,6 +95,7 @@ export function ReportView(props: ReportViewProps) {
           </div>
         ))}
       </section>
+      {props.official}
       <div className={hasAside ? 'grid items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-12' : ''}>
         <section className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-4">

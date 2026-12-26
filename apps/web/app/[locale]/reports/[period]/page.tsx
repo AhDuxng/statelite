@@ -20,7 +20,7 @@ export default async function ReportPeriodPage({ params, searchParams }: PagePro
   const { locale, period } = await params;
   setRequestLocale(locale);
   if (!periodPattern.test(period)) notFound();
-  const { periods, report } = await loadReports(period);
+  const { periods, report, official } = await loadReports(period);
   if (!report) notFound();
-  return <ReportPage report={report} periods={periods} sort={parseSort((await searchParams).sort)} locale={locale} />;
+  return <ReportPage report={report} periods={periods} official={official} sort={parseSort((await searchParams).sort)} locale={locale} />;
 }

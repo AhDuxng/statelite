@@ -532,7 +532,18 @@
     "nation": "Cả nước",
     "archiveH": "Lưu trữ",
     "empty": "Chưa có báo cáo nào.",
-    "noProvinces": "Kỳ này chưa có tỉnh nào có lần đo."
+    "noProvinces": "Kỳ này chưa có tỉnh nào có lần đo.",
+    "officialH": "So với số liệu Starlink công bố",
+    "officialPublished": "Starlink cập nhật ngày {date}",
+    "officialColMetric": "Chỉ số",
+    "officialColMeasured": "Statelite, trung vị",
+    "officialColMedian": "Starlink, trung vị",
+    "officialColRange": "Starlink, khoảng thường gặp",
+    "officialRange": "{low} - {high}",
+    "officialNote": "Số của Starlink lấy từ bản đồ vùng phủ của họ: người dùng gói Residential trong giờ cao điểm, cập nhật hàng tháng. Khoảng thường gặp là 60% người dùng ở giữa, bỏ 20% thấp nhất và 20% cao nhất. Starlink đo độ trễ từ router Starlink ra Internet, còn Statelite đo từ trình duyệt tới máy chủ đo, vào mọi giờ và trên mọi gói.",
+    "officialSource": "Bản đồ Starlink",
+    "officialCaveat": "Hai bên đo theo cách khác nhau, nên chỉ xem để tham khảo.",
+    "officialNoteLabel": "Khác nhau ở điểm nào?"
   },
   "network": {
     "h1": "Mạng lưới Starlink tại Việt Nam",

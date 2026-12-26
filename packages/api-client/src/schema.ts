@@ -292,6 +292,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/starlink-metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getStarlinkMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/me": {
         parameters: {
             query?: never;
@@ -1013,6 +1029,26 @@ export interface components {
             trackedSince?: string | null;
             prefixes: components["schemas"]["NetworkPrefix"][];
             changes: components["schemas"]["NetworkChange"][];
+        };
+        /** @description Starlink ranks percentiles by performance, so p80 is the better end (lowest latency, highest speed) */
+        PercentileRange: {
+            p20: number;
+            p50: number;
+            p80: number;
+        };
+        StarlinkMetrics: {
+            country: string;
+            /** @description Null until the worker has stored a file */
+            latest: {
+                /**
+                 * Format: date-time
+                 * @description Last-Modified time of Starlink's file
+                 */
+                publishedAt: string;
+                latencyMs: components["schemas"]["PercentileRange"];
+                downloadMbps: components["schemas"]["PercentileRange"];
+                uploadMbps: components["schemas"]["PercentileRange"];
+            } | null;
         };
         Heartbeat: {
             version?: string;
@@ -1744,6 +1780,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Network"];
+                };
+            };
+        };
+    };
+    getStarlinkMetrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figures Starlink itself publishes for Vietnam on its coverage map, from the latest file the worker stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StarlinkMetrics"];
                 };
             };
         };
